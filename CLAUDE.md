@@ -6,8 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 FRC Team 8592 (`github.com/FRC8592/2027-preseason`) robot code. It is the team's 2026 "REBUILT" competition
 codebase (turret + flywheel shooter, indexer, intake, swerve, 3-camera AprilTag vision) carried into the
-**WPILib 2027 alpha** toolchain as a preseason migration project. There is no README; this file and the code
-are the documentation.
+**WPILib 2027 alpha** toolchain as a preseason migration project. `README.md` (setup, toolchain, migration
+notes) and `CONTRIBUTING.md` (process) are the human-facing docs; this file is the orientation for agents.
+
+The code here is a copy of `robot-production/` from `FRC8592/2026-Rebuilt`, made by the WPILib
+"import 2025 project" flow. **Upstream is still the active competition repo**, so this port drifts behind
+it and gets resynced; it currently corresponds to 2026-Rebuilt main at `2347d46` (2026-11-22). See the
+`resync-from-2026` skill in `.claude/skills/` before porting anything across.
 
 Key platform facts that make this unlike most FRC repos:
 
@@ -22,7 +27,8 @@ Key platform facts that make this unlike most FRC repos:
 
 ## Build state: currently broken on purpose-in-progress
 
-`./gradlew build` fails with ~2800 compile errors. The cause is that `vendordeps/` contains **only**
+`./gradlew build` fails with 248 compile errors (javac stops at 100 by default -- add
+`-Xmaxerrs 10000` via an init script to see them all). The cause is that `vendordeps/` contains **only**
 `CommandsV2.json`, while the source imports five vendor libraries that have no vendordep installed:
 
 | Missing package | Library |
@@ -34,8 +40,9 @@ Key platform facts that make this unlike most FRC repos:
 | `org.photonvision.*` | PhotonLib |
 
 Plus one in-WPILib move to resolve: `org.wpilib.vision.apriltag` (`AprilTagFieldLayout`, `AprilTagFields`)
-does not exist in alpha7. There are also a few genuine source bugs behind the vendordep wall (e.g.
-`Indexer.indexerJamming` is referenced by `Indexer` and `Scoring` but never declared).
+does not exist in alpha7. One defect comes from the importer itself: `Scoring.java` imports
+`org.wpilib.driverstation.Alliance` twice, because the rename table maps both `DriverStation` and
+`DriverStation.Alliance` onto it.
 
 Install vendordeps with `./gradlew vendordep --url=<json url>` (or `--url=` a file in the local WPILib
 folder); 2027-alpha-compatible builds of these vendor libraries may not exist yet, which is the real
@@ -59,11 +66,10 @@ sim runs live (NT4 + local log); `Robot` only enters replay mode when `AKIT_LOG_
 
 Note `includeDesktopSupport = false` in `build.gradle`, so desktop/unit-test JNI is limited.
 
-**CI is broken independently of the above**: `.github/workflows/gradle.yml` sets
-`working-directory: robot-production`, a directory that does not exist in this repo (leftover from the
-project this code was imported from — see also the stale checked-in `BuildConstants.java` with
-`MAVEN_NAME = "robot-production"`). It also runs the `roborio-cross-ubuntu:2025` container, which predates
-SystemCore and JDK 25.
+CI fails for exactly this reason and no other: `.github/workflows/gradle.yml` runs `./gradlew build`
+from the repo root in the `wpilib/systemcore-cross-ubuntu:2027-24.04` container, which is correct. Do not
+copy CI config from the 2026 repo — its workflow runs from a `robot-production/` subdirectory that does
+not exist here, and uses a roboRIO container that predates SystemCore and JDK 25.
 
 ## Architecture
 
@@ -89,11 +95,15 @@ whose interruption behavior is `kCancelIncoming`.
 chain (`m_robotContainer.scoring.intake.stopRoller()`). Its `periodic()` is the shooting brain: picks the
 target pose by alliance + field region (`getTarget`), computes shoot-on-the-move flywheel RPM and
 field-relative turret angle (`SOTM`, which numerically solves a projectile equation via scan + bisection in
-`solveV0y`/`bisect`), applies operator trim offsets (`shooterSpeedOffset`, `turretAngleOffset`), and picks a
-shooter PID slot (0/1/2) by distance band (≤2 m, 2–4 m, >4 m). Tracking is a toggle
-(`toggleTrackingCommand`), with `overrideTracking` as a manual fallback that holds the turret and runs a
-fixed RPM. When adding mechanism behavior, decide deliberately whether it belongs in the leaf subsystem or
-in `Scoring`'s coordination.
+`solveV0y`/`bisect`), and picks a shooter PID slot (0/1/2) by distance band (≤2 m, 2–4 m, >4 m).
+Tracking is a toggle (`toggleTrackingCommand`), with `overrideTracking` as a manual fallback that holds
+the turret and runs a fixed RPM.
+
+The operator trim offsets live in the leaves, not here: `shooterSpeedOffset` and `shootSpeed(distance)`
+belong to `Shooter`, `turretAngleOffset` and `canShoot()` to `Turret`, and `Scoring` keeps only one-line
+delegating commands (`increaseRPMCommand`, `turretLeftCommand`, …) so `RobotContainer`'s bindings do not
+have to know. That split landed with `#142`; follow it. When adding mechanism behavior, decide
+deliberately whether it belongs in the leaf subsystem or in `Scoring`'s coordination.
 
 **Swerve is two layers.** `CommandSwerveDrivetrain` extends CTRE's generated `TunerSwerveDrivetrain` and
 handles sim threading, alliance perspective, vision measurements, and SysId routines; `TunerConstants` is
@@ -126,10 +136,15 @@ those mirrored options always fall into their catch blocks.
   transforms, and LED colors, organized as nested `static final` classes named for the subsystem.
 - **Log paths** are constants: every subsystem has `LOG_PATH = SHARED.LOG_FOLDER + "/<NAME>/"` and logs via
   `Logger.recordOutput(X.LOG_PATH + "key", value)`. Reuse that pattern rather than ad-hoc string literals.
+  Per-motor signals are **not** written by hand: every motor is constructed with a name and the subsystem
+  calls `motor.motorLogging(X.LOG_PATH)` in `periodic()`, which emits
+  `<LOG_PATH><motorName>/{RPM,Rotations,Ticks,Voltage,Current}`.
 - **Motor access goes through `helpers/TalonFXControl` and `helpers/SparkFlexControl`** — thin wrappers over
   Phoenix 6 / REVLib that bundle config, PID slots, soft limits, current limits, and `motorLogging()`.
-  `Turret` is the exception and talks to `TalonFX` directly (it needs dual `DutyCycleEncoder` CRT absolute
-  positioning and slot-level control).
+  `Turret` used to be the exception, talking to `TalonFX` directly; as of `#142` it goes through
+  `TalonFXControl` like everything else (which is why the wrapper has `setPositionControl`,
+  `overrideBrakeDurNeutral`, `inverted` and `statorCurrentLimit`). Be aware `Turret.resetPos()` commands
+  position 0 rather than zeroing the encoder — an upstream bug, reported but deliberately not patched here.
 - `frc/robot/examples/` is **teaching reference code** for team members (TalonFX / SparkMax / SparkFlex
   patterns); nothing on the robot instantiates it. Don't wire it into the robot, and don't "fix" it to match
   production classes.

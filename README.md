@@ -8,7 +8,9 @@ migration project.
 This is the team's 2026 **REBUILT** competition codebase — swerve drive, turret + flywheel
 shooter, indexer, intake, and three-camera AprilTag vision — ported onto WPILib 2027 alpha so the
 software team can learn the new toolchain before the 2027 season starts. It was extracted from the
-`robot-production/` subproject of [FRC8592/2026-Rebuilt](https://github.com/FRC8592/2026-Rebuilt).
+`robot-production/` subproject of [FRC8592/2026-Rebuilt](https://github.com/FRC8592/2026-Rebuilt),
+which is still the active competition repo — this port tracks it and is resynced periodically. It
+currently corresponds to 2026-Rebuilt `main` at `2347d46` (2026-11-22).
 
 Two things make this unlike most FRC repos, and both are worth knowing before you read any code:
 the deploy target is **SystemCore** rather than a roboRIO, and WPILib 2027 renamed nearly every
@@ -85,13 +87,13 @@ configures the AdvantageKit data receivers and drives a fair amount of logic fro
 `disabledPeriodic` (vision updates, LED tag count, alliance, shooter PID tuning from
 SmartDashboard, match countdown timers). `RobotContainer` owns all construction and bindings.
 
-- [`frc.robot`](src/main/java/frc/robot) — `Main`, `Robot`, `RobotContainer`, `Constants`,
-  `BuildConstants`.
+- [`frc.robot`](src/main/java/frc/robot) — `Main`, `Robot`, `RobotContainer`, `Constants`.
 - [`frc.robot.subsystems`](src/main/java/frc/robot/subsystems) — `Scoring` is a **composite
   subsystem**: it constructs and publicly exposes `turret`, `shooter`, `indexer`, `intake` and
   `leds`, and its `periodic()` is the shooting brain — it picks a target by alliance and field
-  region, solves the shoot-on-the-move flywheel RPM and field-relative turret angle, applies
-  operator trim offsets, and selects a shooter PID slot by distance band. The leaf mechanisms are
+  region, solves the shoot-on-the-move flywheel RPM and field-relative turret angle, and selects a
+  shooter PID slot by distance band. Operator trim offsets live in the leaves — `Shooter` owns the
+  RPM offset, `Turret` owns the angle offset — and `Scoring` only delegates. The leaf mechanisms are
   `Shooter`, `Turret`, `Indexer`, `Intake` and `LEDs`; `OdometryUpdates` filters vision poses into
   odometry. When you add mechanism behavior, decide deliberately whether it belongs in the leaf
   subsystem or in `Scoring`'s coordination.

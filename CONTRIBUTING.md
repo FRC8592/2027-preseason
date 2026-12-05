@@ -73,11 +73,24 @@ touched (`CustomLogs/<SUBSYSTEM>/...`) rather than trusting that it "looked fine
 
 ### The build is red right now — that is expected
 
-`./gradlew build` currently fails with roughly 2800 compile errors, and CI fails too. **This is not
-your fault and not a regression.** The 2027-alpha vendordeps for Phoenix 6, REVLib, PathPlannerLib,
+`./gradlew build` currently fails with 248 compile errors, and CI fails too. **This is not your
+fault and not a regression.** The 2027-alpha vendordeps for Phoenix 6, REVLib, PathPlannerLib,
 AdvantageKit and PhotonLib do not exist yet; see the migration notes in [`README.md`](README.md) for
-the full story, and note that the CI workflow additionally still points at a `robot-production/`
-directory that this repo does not have.
+the full story. Nothing else is wrong with the build — the CI workflow itself is fine.
+
+Note that `javac` stops reporting after 100 errors, so a raw `./gradlew build` undercounts. To get
+the real number, pass `-Xmaxerrs` through an init script:
+
+```bash
+cat > /tmp/maxerrs.gradle <<'GRADLE'
+allprojects {
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs.addAll(['-Xmaxerrs', '10000', '-Xmaxwarns', '10000'])
+    }
+}
+GRADLE
+./gradlew build -I /tmp/maxerrs.gradle
+```
 
 While that is true:
 
