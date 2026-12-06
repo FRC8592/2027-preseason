@@ -1,29 +1,25 @@
+/* (C)2026 */
 package frc.robot.subsystems;
 
-import java.util.function.DoubleUnaryOperator;
-
-import org.littletonrobotics.junction.Logger;
-
-import org.wpilib.math.util.Pair;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
-import org.wpilib.math.kinematics.ChassisVelocities;
-import org.wpilib.driverstation.MatchState;
-import org.wpilib.driverstation.RobotState;
-import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.MatchType;
-import org.wpilib.driverstation.DriverStationErrors;
-import org.wpilib.driverstation.Alliance;
-import org.wpilib.smartdashboard.SmartDashboard;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants.CONVERSIONS;
 import frc.robot.Constants.MEASUREMENTS;
 import frc.robot.Constants.SCORING;
 import frc.robot.subsystems.swerve.Swerve;
+import java.util.function.DoubleUnaryOperator;
+import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.RobotState;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
+import org.wpilib.math.util.Pair;
+import org.wpilib.smartdashboard.SmartDashboard;
 
 public class Scoring extends SubsystemBase {
-    Swerve swerve; // Passed into the constructor so that we can get the current robot pose for tracking
+    Swerve swerve; // Passed into the constructor so that we can get the current robot pose for
+    // tracking
     public Turret turret;
     public Shooter shooter;
     public Indexer indexer;
@@ -43,7 +39,7 @@ public class Scoring extends SubsystemBase {
 
     /**
      * Scoring subsystem. Controls collecting and shooting.
-     * 
+     *
      * @param swerve Newton swerve drive object
      */
     public Scoring(Swerve swerve, LEDs leds) {
@@ -68,7 +64,7 @@ public class Scoring extends SubsystemBase {
 
     /**
      * Sets the target based on the robot's position on the field
-     * 
+     *
      * @param currentRobotPose the robot's current position
      * @return the current target's Pose2d
      */
@@ -91,10 +87,9 @@ public class Scoring extends SubsystemBase {
                 targetPose = SCORING.BLUE_PASSING_HIGH_POSE;
                 targetIsHub = false;
             }
-        }
-        else { // if alliance == Alliance.RED
+        } else { // if alliance == Alliance.RED
             // if we're in our alliance zone
-            if (currentRobotPose.getX() > ((MEASUREMENTS.FIELD_X_METERS * 0.75) - 0.5)){
+            if (currentRobotPose.getX() > ((MEASUREMENTS.FIELD_X_METERS * 0.75) - 0.5)) {
                 targetPose = SCORING.RED_HUB_POSE;
                 targetIsHub = true;
             }
@@ -119,15 +114,14 @@ public class Scoring extends SubsystemBase {
         trackingTarget = false;
         overrideTracking = true;
         turret.holdPosition();
-        
-        if (distance <= 2.0){
+
+        if (distance <= 2.0) {
             shooter.runAtSpeed(1500, 0);
         } else if (2.0 < distance && distance <= 4.0) {
             shooter.runAtSpeed(1500, 1);
         } else {
             shooter.runAtSpeed(1500, 2);
         }
-        
     }
 
     public Command overrideTrackingCommand() {
@@ -150,7 +144,7 @@ public class Scoring extends SubsystemBase {
     }
 
     public boolean IndexerJamming() {
-        if(indexer.getIndexerCurrent() > 50){
+        if (indexer.getIndexerCurrent() > 50) {
             return true;
         } else {
             return false;
@@ -178,26 +172,29 @@ public class Scoring extends SubsystemBase {
 
     public static double solveV0y(
             double thetaRad,
-            double x,      // radial distance to target
-            double vRx,    // robot tangential velocity
-            double vRy,    // robot radial velocity toward target
-            double hI,     // initial ball height
-            double hF,     // hub height
-            double g       // gravity
-    ) {
+            double x, // radial distance to target
+            double vRx, // robot tangential velocity
+            double vRy, // robot radial velocity toward target
+            double hI, // initial ball height
+            double hF, // hub height
+            double g // gravity
+            ) {
         double dh = hF - hI;
         double tanTheta = Math.tan(thetaRad);
 
-        DoubleUnaryOperator f = (v0y) -> {
-            double denom = v0y + vRy;
-            if (denom <= 0.0) {
-                return Double.NaN; // invalid physically
-            }
+        DoubleUnaryOperator f =
+                (v0y) -> {
+                    double denom = v0y + vRy;
+                    if (denom <= 0.0) {
+                        return Double.NaN; // invalid physically
+                    }
 
-            double horizSpeedRelativeRobot = Math.sqrt(v0y * v0y + vRx * vRx);
+                    double horizSpeedRelativeRobot = Math.sqrt(v0y * v0y + vRx * vRx);
 
-            return tanTheta * horizSpeedRelativeRobot * x / denom - 0.5 * g * x * x / (denom * denom) - dh;
-        };
+                    return tanTheta * horizSpeedRelativeRobot * x / denom
+                            - 0.5 * g * x * x / (denom * denom)
+                            - dh;
+                };
 
         // Start just above the singularity v0y = -vRy
         double lower = -vRy + 1e-9;
@@ -239,7 +236,8 @@ public class Scoring extends SubsystemBase {
         throw new IllegalArgumentException("No physical root found for v0y.");
     }
 
-    private static double bisect(DoubleUnaryOperator f, double a, double b, double tol, int maxIter) {
+    private static double bisect(
+            DoubleUnaryOperator f, double a, double b, double tol, int maxIter) {
         double fa = f.applyAsDouble(a);
         double fb = f.applyAsDouble(b);
 
@@ -286,44 +284,65 @@ public class Scoring extends SubsystemBase {
      * Turret angle (degrees) is relative to the field, counterclockwise from x-axis
      * If no solutions exist, outputs (0, 0)
      */
-
-    public Pair<Double, Double> SOTM(double targetX, double targetY, double robotVelX, double robotVelY, double robotOmega) {
+    public Pair<Double, Double> SOTM(
+            double targetX, double targetY, double robotVelX, double robotVelY, double robotOmega) {
         double dt = SmartDashboard.getNumber("SOTMdt", 2.0);
         double thetaRad = Math.toRadians(SCORING.TURRET_ANGLE);
         double robotVelXFeet = robotVelX * CONVERSIONS.METERS_TO_FEET;
         double robotVelYFeet = robotVelY * CONVERSIONS.METERS_TO_FEET;
-        double targetXFeet = targetX * CONVERSIONS.METERS_TO_FEET - robotVelXFeet*dt;
-        double targetYFeet = targetY * CONVERSIONS.METERS_TO_FEET - robotVelYFeet*dt;
-        
+        double targetXFeet = targetX * CONVERSIONS.METERS_TO_FEET - robotVelXFeet * dt;
+        double targetYFeet = targetY * CONVERSIONS.METERS_TO_FEET - robotVelYFeet * dt;
+
         double x = Math.sqrt(targetXFeet * targetXFeet + targetYFeet * targetYFeet);
 
         double angleToHub = Math.atan2(targetYFeet, targetXFeet);
         double vRx = robotVelXFeet * Math.sin(angleToHub) - robotVelYFeet * Math.cos(angleToHub);
         double vRy = robotVelXFeet * Math.cos(angleToHub) + robotVelYFeet * Math.sin(angleToHub);
         try {
-            double v0y = solveV0y(thetaRad, x, vRx, vRy, SCORING.INITIAL_BALL_HEIGHT, SCORING.HUB_HEIGHT, SCORING.GRAVITY);
+            double v0y =
+                    solveV0y(
+                            thetaRad,
+                            x,
+                            vRx,
+                            vRy,
+                            SCORING.INITIAL_BALL_HEIGHT,
+                            SCORING.HUB_HEIGHT,
+                            SCORING.GRAVITY);
             double v0x = -vRx; // if tangential motion is being canceled
-            double totalSpeedRelativeRobot = Math.sqrt(v0x * v0x + v0y * v0y)*Math.sqrt(1 + Math.tan(thetaRad)*Math.tan(thetaRad));
+            double totalSpeedRelativeRobot =
+                    Math.sqrt(v0x * v0x + v0y * v0y)
+                            * Math.sqrt(1 + Math.tan(thetaRad) * Math.tan(thetaRad));
             double flyRadiusFeet = SCORING.FLYWHEEL_RADIUS / 12.0;
-            double adjustedK = kFactor + kAdjustment*x/CONVERSIONS.METERS_TO_FEET;
-            if(x/CONVERSIONS.METERS_TO_FEET < 2){
+            double adjustedK = kFactor + kAdjustment * x / CONVERSIONS.METERS_TO_FEET;
+            if (x / CONVERSIONS.METERS_TO_FEET < 2) {
                 adjustedK = 2.3;
             }
-            double outputRPM = adjustedK * (totalSpeedRelativeRobot / flyRadiusFeet) * (60.0 / (2 * Math.PI));
+            double outputRPM =
+                    adjustedK * (totalSpeedRelativeRobot / flyRadiusFeet) * (60.0 / (2 * Math.PI));
 
             double turretAngleToHub = Math.atan2(v0y, v0x);
-            Logger.recordOutput(SCORING.LOG_PATH + "Turret Angle To Hub Based on Hub Coordinate Systems", turretAngleToHub);
+            Logger.recordOutput(
+                    SCORING.LOG_PATH + "Turret Angle To Hub Based on Hub Coordinate Systems",
+                    turretAngleToHub);
 
-            double turretFieldAngle = (((Math.toDegrees(turretAngleToHub) - (90.0 - Math.toDegrees(angleToHub)) - Math.toDegrees(robotOmega * dt))) % 360 + 360) % 360;
-            Logger.recordOutput(SCORING.LOG_PATH + "Field Angle Offset for Turret", 90 - Math.toDegrees(angleToHub));
+            double turretFieldAngle =
+                    (((Math.toDegrees(turretAngleToHub)
+                                                    - (90.0 - Math.toDegrees(angleToHub))
+                                                    - Math.toDegrees(robotOmega * dt)))
+                                            % 360
+                                    + 360)
+                            % 360;
+            Logger.recordOutput(
+                    SCORING.LOG_PATH + "Field Angle Offset for Turret",
+                    90 - Math.toDegrees(angleToHub));
 
-            return new Pair<>(outputRPM*SCORING.FLYWHEEL_GEARING, turretFieldAngle);
+            return new Pair<>(outputRPM * SCORING.FLYWHEEL_GEARING, turretFieldAngle);
         } catch (IllegalArgumentException e) {
             return new Pair<>(0.0, 0.0);
         }
     }
 
-    public void updateDistance(double targetX, double targetY){
+    public void updateDistance(double targetX, double targetY) {
         distance = Math.sqrt(Math.pow(targetX, 2) + Math.pow(targetY, 2));
     }
 
@@ -353,7 +372,8 @@ public class Scoring extends SubsystemBase {
         currentTargetPose = getTarget(currentRobotPose);
 
         Logger.recordOutput(SCORING.LOG_PATH + "target", currentTargetPose);
-        targetDistance = currentRobotPose.getTranslation().getDistance(currentTargetPose.getTranslation());
+        targetDistance =
+                currentRobotPose.getTranslation().getDistance(currentTargetPose.getTranslation());
         Logger.recordOutput(SCORING.LOG_PATH + "Target Distance", targetDistance);
 
         if (indexer.indexerRunning) {
@@ -366,14 +386,12 @@ public class Scoring extends SubsystemBase {
 
         if (indexer.indexerJamming) {
             SmartDashboard.putBoolean("Indexer Jamming", true);
-        } 
-        
+        }
 
         if (trackingTarget) {
             if (indexer.indexerRunning) {
                 leds.displayindexerRunningForward();
-            }
-            else if (turret.canShoot()) {
+            } else if (turret.canShoot()) {
                 leds.setCanShoot();
                 SmartDashboard.putBoolean("Can shoot", true);
             } else {
@@ -381,44 +399,50 @@ public class Scoring extends SubsystemBase {
             }
 
             // calculate the distance to the target position
-            targetDistance = currentRobotPose.getTranslation()
-                    .getDistance(currentTargetPose.getTranslation());
+            targetDistance =
+                    currentRobotPose
+                            .getTranslation()
+                            .getDistance(currentTargetPose.getTranslation());
             targetX = currentTargetPose.getX() - currentRobotPose.getX();
             targetY = currentTargetPose.getY() - currentRobotPose.getY();
 
             ChassisVelocities velocityVector = swerve.getRobotRelativeSpeeds();
-            ChassisVelocities fieldRelative = ChassisVelocities.fromRobotRelativeSpeeds(velocityVector, swerve.getYaw());
-            
+            ChassisVelocities fieldRelative =
+                    ChassisVelocities.fromRobotRelativeSpeeds(velocityVector, swerve.getYaw());
+
             rawVelX = fieldRelative.vx;
             rawVelY = fieldRelative.vy;
             omega = fieldRelative.omega;
-            
-            filterVelX = filterVelX*velocityFilter + rawVelX*(1-velocityFilter);
-            filterVelY = filterVelY*velocityFilter + rawVelY*(1-velocityFilter);
 
-            Pair<Double, Double> SOTMResults = SOTM(targetX, targetY, filterVelX, filterVelY, omega);
+            filterVelX = filterVelX * velocityFilter + rawVelX * (1 - velocityFilter);
+            filterVelY = filterVelY * velocityFilter + rawVelY * (1 - velocityFilter);
+
+            Pair<Double, Double> SOTMResults =
+                    SOTM(targetX, targetY, filterVelX, filterVelY, omega);
             turretAngle = SOTMResults.getSecond() + turret.getTurretAngleOffset();
             // Update distance to target and set shooter speed
             updateDistance(targetX, targetY);
             shooterSpeed = shooter.shootSpeed(distance) + shooter.getShooterSpeedOffset();
 
             // Log the current distance-to-target and shooter speed for debugging
-            Logger.recordOutput(SCORING.LOG_PATH + "Shooter Speed", shooterSpeed); // rotations per second
+            Logger.recordOutput(
+                    SCORING.LOG_PATH + "Shooter Speed", shooterSpeed); // rotations per second
             Logger.recordOutput(SCORING.LOG_PATH + "Turret Field-relative Angle", turretAngle);
 
             // Update turret angle and shooter speed
             turret.TurrettoAngle(currentRobotPose, turretAngle);
-            
-            if (distance <= 2.0){
+
+            if (distance <= 2.0) {
                 shooter.runAtSpeed(shooterSpeed, 0);
             } else if (2.0 < distance && distance <= 4.0) {
                 shooter.runAtSpeed(shooterSpeed, 1);
             } else {
                 shooter.runAtSpeed(shooterSpeed, 2);
             }
-            
+
         } else {
-            // Shut down the shooter motors. The turret will hold the last position, so we don't need to send any command to it.
+            // Shut down the shooter motors. The turret will hold the last position, so we don't
+            // need to send any command to it.
             if (!overrideTracking && !RobotState.isDisabled() && !indexer.indexerRunning) {
                 leds.setOff();
                 shooter.stop();

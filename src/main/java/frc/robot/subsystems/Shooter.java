@@ -1,16 +1,14 @@
+/* (C)2026 */
 package frc.robot.subsystems;
 
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
-import org.wpilib.smartdashboard.SmartDashboard;
-import org.wpilib.command2.Command;
-import org.wpilib.command2.SubsystemBase;
 import frc.robot.Constants.SCORING;
 import frc.robot.Constants.SHOOTER;
 import frc.robot.helpers.TalonFXControl;
-
-import java.lang.Math;
-
 import org.littletonrobotics.junction.Logger;
+import org.wpilib.command2.Command;
+import org.wpilib.command2.SubsystemBase;
+import org.wpilib.smartdashboard.SmartDashboard;
 
 public class Shooter extends SubsystemBase {
     // Direction of Motors is relative to back of the shooter
@@ -24,7 +22,6 @@ public class Shooter extends SubsystemBase {
 
     private double targetShooterRPM;
     private double shooterSpeedOffset = 0;
-
 
     /**
      * Constructor for the Shooter subsystem
@@ -42,21 +39,41 @@ public class Shooter extends SubsystemBase {
         /**
          * Shooter PID Tuning Configuration and Constants
          */
-        
         leftMotor.createSlot0();
         leftMotor.createSlot1();
         leftMotor.createSlot2();
 
-        leftMotor.setPID(SHOOTER.SHOOTER_P, SHOOTER.SHOOTER_I, SHOOTER.SHOOTER_D, SHOOTER.SHOOTER_S, SHOOTER.SHOOTER_V_SHORT, SHOOTER.SHOOTER_A, 0);
-        leftMotor.setPID(SHOOTER.SHOOTER_P, SHOOTER.SHOOTER_I, SHOOTER.SHOOTER_D, SHOOTER.SHOOTER_S, SHOOTER.SHOOTER_V_MEDIUM, SHOOTER.SHOOTER_A, 1);
-        leftMotor.setPID(SHOOTER.SHOOTER_P, SHOOTER.SHOOTER_I, SHOOTER.SHOOTER_D, SHOOTER.SHOOTER_S, SHOOTER.SHOOTER_V_LONG, SHOOTER.SHOOTER_A, 2);
+        leftMotor.setPID(
+                SHOOTER.SHOOTER_P,
+                SHOOTER.SHOOTER_I,
+                SHOOTER.SHOOTER_D,
+                SHOOTER.SHOOTER_S,
+                SHOOTER.SHOOTER_V_SHORT,
+                SHOOTER.SHOOTER_A,
+                0);
+        leftMotor.setPID(
+                SHOOTER.SHOOTER_P,
+                SHOOTER.SHOOTER_I,
+                SHOOTER.SHOOTER_D,
+                SHOOTER.SHOOTER_S,
+                SHOOTER.SHOOTER_V_MEDIUM,
+                SHOOTER.SHOOTER_A,
+                1);
+        leftMotor.setPID(
+                SHOOTER.SHOOTER_P,
+                SHOOTER.SHOOTER_I,
+                SHOOTER.SHOOTER_D,
+                SHOOTER.SHOOTER_S,
+                SHOOTER.SHOOTER_V_LONG,
+                SHOOTER.SHOOTER_A,
+                2);
 
         leftMotor.setCurrentLimit(SHOOTER.SHOOTER_CURRENT_LIMIT);
         leftMotor.applyConfig();
         rightMotor.setCurrentLimit(SHOOTER.SHOOTER_CURRENT_LIMIT);
         rightMotor.applyConfig();
 
-        //Set the Shooter Right Motor to follow the Left Shooter Motor in the inverse direction
+        // Set the Shooter Right Motor to follow the Left Shooter Motor in the inverse direction
         rightMotor.setFollower(leftMotor, MotorAlignmentValue.Opposed);
 
         SmartDashboard.putNumber("sP", SHOOTER.SHOOTER_P);
@@ -65,46 +82,45 @@ public class Shooter extends SubsystemBase {
         SmartDashboard.putNumber("sV", SHOOTER.SHOOTER_V_MEDIUM);
         SmartDashboard.putNumber("Shooter Voltage", 0);
         SmartDashboard.putNumber("shooterSpeedOffset", shooterSpeedOffset);
-
     }
 
     public void runAtSpeed(double desiredRPM, int slot) {
-        double shooterMotorVelocity = desiredRPM / 60d; // Convert from RPM to RPS for the motor controller
+        double shooterMotorVelocity =
+                desiredRPM / 60d; // Convert from RPM to RPS for the motor controller
         targetShooterRPM = desiredRPM;
         Logger.recordOutput("shooterMotorRPS", shooterMotorVelocity);
         // Configure the motors to run at this velocity utilizing the VelocityVoltage control modes
         leftMotor.setVelocityControl(desiredRPM, slot);
-        Logger.recordOutput("Shooter Motor Velocity Voltage Info", leftMotor.getVelocityVoltageString());
+        Logger.recordOutput(
+                "Shooter Motor Velocity Voltage Info", leftMotor.getVelocityVoltageString());
     }
 
     public boolean isWithin() {
         double toleranceMeasure = Math.abs(targetShooterRPM - getLeftVelocityShooter());
-        if (toleranceMeasure < SHOOTER.SHOOTER_TOLERANCE)
-            return true;
-        else
-            return false;
+        if (toleranceMeasure < SHOOTER.SHOOTER_TOLERANCE) return true;
+        else return false;
     }
 
     /**
      * Uses exponential regression to calculate speed to shoot at
-     * 
+     *
      * @param distance direct distance from target
-     * @return speed to shoot at 
+     * @return speed to shoot at
      */
     public double shootSpeed(double distance) {
-        if (distance <= 2.0){
+        if (distance <= 2.0) {
             return 156d * distance + 1019d;
-        }  else {
+        } else {
             return Math.pow((156d * distance + 1019d), SCORING.RANGE_EXPO);
         }
-    } 
-    
-    public double getShooterSpeedOffset(){
+    }
+
+    public double getShooterSpeedOffset() {
         return shooterSpeedOffset;
     }
 
     public void increaseRPM() {
-        shooterSpeedOffset += SCORING.RPM; // Orginally 10 
+        shooterSpeedOffset += SCORING.RPM; // Orginally 10
         SmartDashboard.putNumber("shooterSpeedOffset", shooterSpeedOffset);
     }
 
@@ -116,7 +132,7 @@ public class Shooter extends SubsystemBase {
     }
 
     public void decreaseRPM() {
-        shooterSpeedOffset -= SCORING.RPM; //Orginally 10
+        shooterSpeedOffset -= SCORING.RPM; // Orginally 10
         SmartDashboard.putNumber("shooterSpeedOffset", shooterSpeedOffset);
     }
 
@@ -162,7 +178,7 @@ public class Shooter extends SubsystemBase {
     /**
      * Update the PID values for the shooter motor. The NEO Motors do not allow their PID Profile to
      * be updated while running, so this must only be called while disabled.
-     * 
+     *
      * Thus, this method is called in disabledPeriodic() within Robot.java.
      */
     public void updatePID() {
@@ -175,7 +191,7 @@ public class Shooter extends SubsystemBase {
 
         if (FDiff) {
             leftMotor.setPID(SP_NEW, SI_NEW, SD_NEW, SV_NEW, 1);
-            
+
             leftMotor.applyConfig();
 
             P_SET = SP_NEW;
@@ -188,17 +204,16 @@ public class Shooter extends SubsystemBase {
     @Override
     public void periodic() {
         Logger.recordOutput(SHOOTER.LOG_PATH + "Shooter Set Vel", targetShooterRPM);
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Shooter Left Real Vel RPM",
-                leftMotor.getVelocity() * 60d);
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Shooter Right Real Vel RPM",
-                rightMotor.getVelocity() * 60d);
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Left Flywheel Motor Current",
-                leftMotor.getCurrent());
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Right Flywheel Motor Current",
-                rightMotor.getCurrent());
+        Logger.recordOutput(
+                SHOOTER.LOG_PATH + "Shooter Left Real Vel RPM", leftMotor.getVelocity() * 60d);
+        Logger.recordOutput(
+                SHOOTER.LOG_PATH + "Shooter Right Real Vel RPM", rightMotor.getVelocity() * 60d);
+        Logger.recordOutput(
+                SHOOTER.LOG_PATH + "Left Flywheel Motor Current", leftMotor.getCurrent());
+        Logger.recordOutput(
+                SHOOTER.LOG_PATH + "Right Flywheel Motor Current", rightMotor.getCurrent());
         Logger.recordOutput(SHOOTER.LOG_PATH + "Shooter Tolerance", isWithin());
         leftMotor.motorLogging(SHOOTER.LOG_PATH);
         rightMotor.motorLogging(SHOOTER.LOG_PATH);
     }
-
 }
