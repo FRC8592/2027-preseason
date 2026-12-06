@@ -17,9 +17,9 @@ the deploy target is **SystemCore** rather than a roboRIO, and WPILib 2027 renam
 package (`edu.wpi.first.*` is now `org.wpilib.*`). See [Migration notes](#migration-notes).
 
 > [!NOTE]
-> Migration in progress. Phoenix 6, REVLib, PathPlannerLib, AdvantageKit and PhotonLib have no
-> 2027-alpha vendordep yet, so a fresh clone does not compile. That is expected — you did not
-> break it. See [Migration notes](#migration-notes).
+> Migration in progress. `vendordeps/` holds only `CommandsV2`, so a fresh clone does not compile
+> and `./gradlew test` cannot run. That is expected — you did not break it. See
+> [Migration notes](#migration-notes).
 
 ## Toolchain
 
@@ -41,8 +41,12 @@ package (`edu.wpi.first.*` is now `org.wpilib.*`). See [Migration notes](#migrat
    project config expects a **JDK 25** named `temurin-25`.
 5. Run `./gradlew tasks` to see what you can do. Have fun.
 
-Note that `includeDesktopSupport = false` in `build.gradle`, so desktop and JNI unit-test support
-is limited.
+Unit tests run on the desktop JVM and are wired up already — see
+[`docs/TESTING.md`](docs/TESTING.md) for what we test and how to write one. Ignore the
+`includeDesktopSupport = false` line in `build.gradle`: the flag is vestigial, and the string
+appears nowhere in GradleRIO `2027.0.0-alpha-8`. Desktop JNI for tests comes from the unconditional
+`nativeRelease` configuration plus `wpi.java.configureTestTasks(test)`, which also adds the required
+`--add-opens` and `--enable-native-access` JVM arguments.
 
 Before your first pull request, read [`CONTRIBUTING.md`](CONTRIBUTING.md) — branch names, commit
 subjects, what the PR template asks for, and what a reviewer checks.
@@ -51,7 +55,7 @@ subjects, what the PR template asks for, and what a reviewer checks.
 
 ```bash
 ./gradlew build                        # compile + test (this is what CI runs)
-./gradlew test                         # JUnit 5 (no src/test exists yet)
+./gradlew test                         # JUnit 5 — see docs/TESTING.md
 ./gradlew test --tests '*ClassName*'   # one test class
 ./gradlew deploy                       # deploy to SystemCore for team 8592
 ./gradlew simulateJava                 # simulation with GUI + driver station
@@ -77,6 +81,18 @@ Logging behavior depends on where the code is running:
 Open the resulting logs in [AdvantageScope](https://docs.advantagescope.org). Custom log keys live
 under `CustomLogs/<SUBSYSTEM>/` (see [Conventions](#conventions)), and the robot pose is published
 to SmartDashboard as `Field`.
+
+## Testing
+
+Unit tests live in [`src/test/java/`](src/test/java), mirroring the main source tree, and run on
+JUnit 5. Two worked examples are checked in as teaching material:
+[`UtilsTest`](src/test/java/frc/robot/helpers/UtilsTest.java) for pure static math and
+[`SmoothingFilterTest`](src/test/java/frc/robot/helpers/SmoothingFilterTest.java) for a class that
+keeps state between calls.
+
+Read [`docs/TESTING.md`](docs/TESTING.md) before writing one — it covers what is worth testing
+(pure logic, edge cases) and what is not (hardware, PID gains, coverage targets), plus the
+conventions we follow. CI runs the suite as its own step on every push and pull request to `main`.
 
 ## Architecture
 
@@ -204,10 +220,23 @@ wrong about package names.**
 
 The source imports five vendor libraries — Phoenix 6 (`com.ctre.phoenix6.*`), REVLib
 (`com.revrobotics.*`), PathPlannerLib (`com.pathplanner.lib.*`), AdvantageKit
-(`org.littletonrobotics.junction.*`) and PhotonLib (`org.photonvision.*`) — and none of them has a
-2027-alpha vendordep in `vendordeps/` yet. Once a compatible build exists, install it with
-`./gradlew vendordep --url=<json url>`. One in-WPILib move is also still unresolved:
-`org.wpilib.vision.apriltag` (`AprilTagFieldLayout`, `AprilTagFields`) does not exist in alpha7.
+(`org.littletonrobotics.junction.*`) and PhotonLib (`org.photonvision.*`) — and `vendordeps/` holds
+none of them. Install one with `./gradlew vendordep --url=<json url>`.
+
+**2027-alpha builds have started to appear, so check before assuming there is nothing to install.**
+Confirmed against the vendors' own release feeds as of 2026-12-05:
+
+| Library | 2027-alpha build | How we know |
+| --- | --- | --- |
+| AdvantageKit | `v27.0.0-alpha-7` | GitHub releases, 2026-10-23 |
+| PhotonLib | `v2027.0.0-alpha-2` | GitHub releases, 2026-05-27 |
+| Phoenix 6 | unconfirmed | newest GitHub release is `v26.3.0`; CTRE ships alphas via its own docs |
+| REVLib | unconfirmed | REV does not use GitHub releases; check REV's docs |
+| PathPlannerLib | unconfirmed | newest GitHub release is `v2026.1.2` |
+
+Resolving this is its own project — it is the one thing standing between us and a green build. One
+in-WPILib move is also still unresolved: `org.wpilib.vision.apriltag` (`AprilTagFieldLayout`,
+`AprilTagFields`) does not exist in alpha7.
 
 ## Licenses
 

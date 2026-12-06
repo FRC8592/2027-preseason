@@ -45,15 +45,17 @@ does not exist in alpha7. One defect comes from the importer itself: `Scoring.ja
 `DriverStation.Alliance` onto it.
 
 Install vendordeps with `./gradlew vendordep --url=<json url>` (or `--url=` a file in the local WPILib
-folder); 2027-alpha-compatible builds of these vendor libraries may not exist yet, which is the real
-blocker. Don't assume a compile failure means you broke something — check whether it is one of the above.
+folder). 2027-alpha builds do exist for some of these — AdvantageKit `v27.0.0-alpha-7` and PhotonLib
+`v2027.0.0-alpha-2` are confirmed; Phoenix 6, REVLib and PathPlannerLib are unconfirmed and need checking
+against each vendor directly (see `README.md` migration notes for the table). Don't assume a compile
+failure means you broke something — check whether it is one of the above.
 `build/reports/problems/problems-report.html` holds the last build's full error list.
 
 ## Commands
 
 ```bash
 ./gradlew build                      # compile + test (what CI runs)
-./gradlew test                       # JUnit 5; no src/test exists yet
+./gradlew test                       # JUnit 5; see docs/TESTING.md
 ./gradlew test --tests '*ClassName*' # single test class
 ./gradlew deploy                     # deploy to SystemCore for team 8592
 ./gradlew simulateJava               # sim with GUI + driver station (hidden task; not in `tasks` output)
@@ -64,12 +66,18 @@ blocker. Don't assume a compile failure means you broke something — check whet
 AdvantageKit log replay: set `AKIT_LOG_PATH` to a `.wpilog` and run `simulateJava`. Without that env var,
 sim runs live (NT4 + local log); `Robot` only enters replay mode when `AKIT_LOG_PATH` is non-blank.
 
-Note `includeDesktopSupport = false` in `build.gradle`, so desktop/unit-test JNI is limited.
+`includeDesktopSupport = false` in `build.gradle` is **vestigial** — the string appears nowhere in
+GradleRIO `2027.0.0-alpha-8`. Desktop JNI for tests comes from the unconditional `nativeRelease`
+configuration plus `wpi.java.configureTestTasks(test)` (which also adds the `--add-opens` and
+`--enable-native-access` JVM args). Don't cite that flag as a reason tests can't run; the real reason is
+that Gradle compiles `src/main/java` before `src/test/java`, so the vendordep errors block everything.
 
-CI fails for exactly this reason and no other: `.github/workflows/gradle.yml` runs `./gradlew build`
-from the repo root in the `wpilib/systemcore-cross-ubuntu:2027-24.04` container, which is correct. Do not
-copy CI config from the 2026 repo — its workflow runs from a `robot-production/` subdirectory that does
-not exist here, and uses a roboRIO container that predates SystemCore and JDK 25.
+CI fails for exactly this reason and no other: `.github/workflows/gradle.yml` runs `./gradlew test` and
+then `./gradlew build` from the repo root in the `wpilib/systemcore-cross-ubuntu:2027-24.04` container,
+which is correct, and uploads `build/reports/tests/test` as an artifact with `if: always()`. The two
+Gradle steps are deliberately separate so a failing assertion is distinguishable from a compile error.
+Do not copy CI config from the 2026 repo — its workflow runs from a `robot-production/` subdirectory
+that does not exist here, and uses a roboRIO container that predates SystemCore and JDK 25.
 
 ## Architecture
 
@@ -155,6 +163,32 @@ those mirrored options always fall into their catch blocks.
 - Tunable values are published to SmartDashboard and read back each loop (`shooterV`, `SOTMdt`,
   `Wait Command Auto`, `Auto Delay`, PID keys via `updatePID()`), so changing a `Constants` default is not
   always sufficient to change runtime behavior.
+
+### Testing conventions
+
+`docs/TESTING.md` is the team-facing guide; read it before adding tests. The short version for agents:
+
+- Tests live in `src/test/java/` mirroring the main tree, class named `<Class>Test`, JUnit 5
+  (`org.junit.jupiter:junit-jupiter` is already on `testImplementation`, aggregate artifact, so
+  `@ParameterizedTest` works without adding a dependency). No `build.gradle` changes are needed to add a
+  test.
+- Only two test classes exist: `helpers/UtilsTest` and `helpers/SmoothingFilterTest`. Both are written as
+  **teaching material** for team members — heavily commented, pattern-demonstrating. Keep that register if
+  you extend them.
+- Scope is deliberately **Tier 1 only**: pure logic, no HAL, no vendor libraries, no device simulation.
+  Adding a HAL/sim test is a real decision, not a drive-by — it needs the build green first.
+- Both test classes **pin current behavior, including behavior that is wrong**
+  (`clampWithInvertedBoundsReturnsMinArgument`, `smoothingANullCommandThrows` — the latter records that
+  `SmoothingFilter`'s `!desiredSpeed.equals(null)` guard is dead code). Do not "fix" the main code to make
+  a test read nicer; file it upstream, same posture as `Turret.resetPos()`.
+- `Scoring.solveV0y`/`SOTM` is pure static math that **cannot** be tested, because `Scoring extends
+  SubsystemBase` and pulls in AdvantageKit, CTRE and `Swerve`. It is the documented motivating example for
+  the logic-vs-I/O split. Extracting it is open future work, not something to do incidentally.
+- `./gradlew test` cannot run while the vendordep migration is unfinished. To verify a test today,
+  compile it and the classes under test against the `wpimath-java`, `wpiutil-java` and `wpiunits-java`
+  jars under `~/.wpilib/2027_alpha7/maven/org/wpilib/`, plus the JUnit jars in
+  `~/.gradle/caches/modules-2`, and drive it with a small `LauncherFactory` +
+  `SummaryGeneratingListener` main (no `junit-platform-console-standalone` is cached).
 
 ### Git conventions
 
