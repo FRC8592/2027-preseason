@@ -57,6 +57,7 @@ Run Gradle **from the repository root**:
 
 ```bash
 ./gradlew build          # compile + test, the same thing CI runs
+./gradlew test           # just the unit tests
 ./gradlew simulateJava   # simulation with GUI + driver station
 ./gradlew deploy         # SystemCore, team 8592
 ```
@@ -71,12 +72,36 @@ drive it in `simulateJava` and say in the PR what you saw. Open the resulting `.
 [AdvantageScope](https://docs.advantagescope.org) and check the log keys for the subsystem you
 touched (`CustomLogs/<SUBSYSTEM>/...`) rather than trusting that it "looked fine".
 
+### Unit tests
+
+**If your PR adds or changes pure logic — math, geometry, a unit conversion, a filter, a state
+machine — add or update a test for it.** That is the expectation, and a reviewer will ask. Hardware
+behavior is not covered by this: motors, sensors and PID gains get checked in simulation and on the
+robot, as above.
+
+Read [`docs/TESTING.md`](docs/TESTING.md) first. It covers what is worth testing, what is not, our
+conventions, and two commented example tests in
+[`src/test/java/frc/robot/helpers/`](src/test/java/frc/robot/helpers) to copy from. Nobody is
+chasing a coverage number here.
+
+If writing a test uncovers a bug, make the test pass against **today's** behavior, open an issue on
+[`FRC8592/2026-Rebuilt`](https://github.com/FRC8592/2026-Rebuilt/issues), and say so in your PR.
+Changing robot behavior to make a test read nicer is its own PR, with its own review.
+
+CI runs the suite as its own step on every push and pull request to `main`, and uploads the HTML
+report as a `junit-test-report` artifact even when the job fails.
+
 ### The build is red right now — that is expected
 
 `./gradlew build` currently fails with 248 compile errors, and CI fails too. **This is not your
-fault and not a regression.** The 2027-alpha vendordeps for Phoenix 6, REVLib, PathPlannerLib,
-AdvantageKit and PhotonLib do not exist yet; see the migration notes in [`README.md`](README.md) for
-the full story. Nothing else is wrong with the build — the CI workflow itself is fine.
+fault and not a regression.** `vendordeps/` holds only `CommandsV2`, so the imports for Phoenix 6,
+REVLib, PathPlannerLib, AdvantageKit and PhotonLib do not resolve; see the migration notes in
+[`README.md`](README.md) for which 2027-alpha builds now exist and which still need chasing down.
+Nothing else is wrong with the build — the CI workflow itself is fine.
+
+This also means **`./gradlew test` cannot run**, because Gradle compiles `src/main/java` before it
+compiles the tests. The tests in `src/test/java` are written and verified; they go green when the
+build does.
 
 Note that `javac` stops reporting after 100 errors, so a raw `./gradlew build` undercounts. To get
 the real number, pass `-Xmaxerrs` through an init script:
