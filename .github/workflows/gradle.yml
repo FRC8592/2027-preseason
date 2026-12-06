@@ -33,6 +33,22 @@ jobs:
       # Grant execute permission for gradlew
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
-      # Runs a single command using the runners shell
-      - name: Compile and run tests on robot code
+      # Run the JUnit 5 suite as its own step. `./gradlew build` already runs `test`, but when the
+      # two share a step a failing assertion is indistinguishable from a compile error in the log.
+      # Keeping them separate means a red "Run unit tests" step always means a real test failure.
+      # See docs/TESTING.md.
+      - name: Run unit tests
+        run: ./gradlew test
+      # The full build: compiles the robot code and produces the deployable artifact.
+      - name: Compile and build robot code
         run: ./gradlew build
+      # `if: always()` so the report is still published when a test fails -- which is exactly when
+      # somebody wants to read it. Open index.html from the downloaded artifact.
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-test-report
+          path: |
+            build/reports/tests/test
+            build/test-results/test
