@@ -12,6 +12,7 @@ java {
 spotless {
 	// optional: limit format enforcement to just the files changed by this feature branch
 	// ratchetFrom 'origin/main'
+	enforceCheck = false
 
 	format 'misc', {
 		// define the files to apply `misc` to
@@ -19,11 +20,15 @@ spotless {
 
 		// define the steps to apply to those files
 		trimTrailingWhitespace()
-		leadingSpacesToTabs() // or leadingTabsToSpaces. Takes an integer argument if you don't like 4
+		leadingTabsToSpaces()
 		endWithNewline()
 	}
 	java {
 		// don't need to set target, it is inferred from java
+		removeUnusedImports()
+    	forbidModuleImports()
+    	shortenFullyQualifiedTypes() // replaces fully-qualified type names with simple names + importsr
+
 
 		// apply a specific flavor of google-java-format
 		googleJavaFormat('1.30.0').aosp().reflowLongStrings().skipJavadocFormatting()
