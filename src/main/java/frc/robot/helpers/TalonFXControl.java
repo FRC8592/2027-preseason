@@ -1,18 +1,17 @@
+/* (C)2026 */
 package frc.robot.helpers;
-
-import org.littletonrobotics.junction.Logger;
 
 import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
 import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.Slot1Configs;
 import com.ctre.phoenix6.configs.Slot2Configs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.controls.*;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
-
-import com.ctre.phoenix6.controls.*;
+import org.littletonrobotics.junction.Logger;
 
 public class TalonFXControl {
     private TalonFX motor;
@@ -32,7 +31,7 @@ public class TalonFXControl {
      * Constructor for TalonFX motors
      * Instantiates motor config, encoder, current limit, velocity voltage.
      */
-    public TalonFXControl(int canId, boolean coastMode, String name){
+    public TalonFXControl(int canId, boolean coastMode, String name) {
         motor = new TalonFX(canId);
         CAN_ID = canId;
         motorConfig = new TalonFXConfiguration();
@@ -52,15 +51,13 @@ public class TalonFXControl {
         positionRequest = new PositionVoltage(0);
 
         motorName = name;
-
     }
 
     /**
      * Sets motor position using rotations
      * @param rotations
      */
-
-    public void setPosition(double rotations){
+    public void setPosition(double rotations) {
         PositionVoltage positionVoltage = new PositionVoltage(rotations);
         motor.setControl(positionVoltage.withPosition(rotations));
         motor.setPosition(rotations);
@@ -69,7 +66,7 @@ public class TalonFXControl {
 
     /**
      * Sets motor voltage
-     * 
+     *
      * @param voltage
      */
     public void setVoltage(double voltage) {
@@ -78,7 +75,7 @@ public class TalonFXControl {
 
     /**
      * Sets motor percent output
-     * 
+     *
      * @param power
      */
     public void setPercentOutput(double power) {
@@ -118,13 +115,15 @@ public class TalonFXControl {
     }
 
     public void setForwardSoftLimit(double forwardRotations) {
-        motorConfig.SoftwareLimitSwitch
+        motorConfig
+                .SoftwareLimitSwitch
                 .withForwardSoftLimitThreshold(forwardRotations)
                 .withForwardSoftLimitEnable(true);
     }
 
     public void setReverseSoftLimit(double reverseRotations) {
-        motorConfig.SoftwareLimitSwitch
+        motorConfig
+                .SoftwareLimitSwitch
                 .withReverseSoftLimitThreshold(reverseRotations)
                 .withReverseSoftLimitEnable(true);
     }
@@ -148,7 +147,7 @@ public class TalonFXControl {
 
     /**
      * Set motor PID configurations using many possible values
-     * 
+     *
      * @param kP
      * @param kI
      * @param kD
@@ -159,30 +158,20 @@ public class TalonFXControl {
      */
     public void setPID(double kP, double kI, double kD, double kS, double kV, double kA, int slot) {
         if (slot == 0) {
-            motorPIDSlot0Configs.withKP(kP).withKI(kI)
-                    .withKD(kD).withKS(kS)
-                    .withKV(kV).withKA(kA);
+            motorPIDSlot0Configs.withKP(kP).withKI(kI).withKD(kD).withKS(kS).withKV(kV).withKA(kA);
             motorConfig.withSlot0(motorPIDSlot0Configs);
-        }
-
-        else if (slot == 1) {
-            motorPIDSlot1Configs.withKP(kP).withKI(kI)
-                    .withKD(kD).withKS(kS)
-                    .withKV(kV).withKA(kA);
+        } else if (slot == 1) {
+            motorPIDSlot1Configs.withKP(kP).withKI(kI).withKD(kD).withKS(kS).withKV(kV).withKA(kA);
             motorConfig.withSlot1(motorPIDSlot1Configs);
-        }
-
-        else if (slot == 2) {
-            motorPIDSlot2Configs.withKP(kP).withKI(kI)
-                    .withKD(kD).withKS(kS)
-                    .withKV(kV).withKA(kA);
+        } else if (slot == 2) {
+            motorPIDSlot2Configs.withKP(kP).withKI(kI).withKD(kD).withKS(kS).withKV(kV).withKA(kA);
             motorConfig.withSlot2(motorPIDSlot2Configs);
         }
     }
 
     /**
      * Set motor PID values using only P, I, D, V
-     * 
+     *
      * @param kP
      * @param kI
      * @param kD
@@ -191,27 +180,20 @@ public class TalonFXControl {
      */
     public void setPID(double kP, double kI, double kD, double kV, int slot) {
         if (slot == 0) {
-            motorPIDSlot0Configs.withKP(kP).withKI(kI)
-                    .withKD(kD).withKV(kV);
+            motorPIDSlot0Configs.withKP(kP).withKI(kI).withKD(kD).withKV(kV);
             motorConfig.withSlot0(motorPIDSlot0Configs);
-        }
-
-        else if (slot == 1) {
-            motorPIDSlot1Configs.withKP(kP).withKI(kI)
-                    .withKD(kD).withKV(kV);
+        } else if (slot == 1) {
+            motorPIDSlot1Configs.withKP(kP).withKI(kI).withKD(kD).withKV(kV);
             motorConfig.withSlot1(motorPIDSlot1Configs);
-        }
-
-        else if (slot == 2) {
-            motorPIDSlot2Configs.withKP(kP).withKI(kI)
-                    .withKD(kD).withKV(kV);
+        } else if (slot == 2) {
+            motorPIDSlot2Configs.withKP(kP).withKI(kI).withKD(kD).withKV(kV);
             motorConfig.withSlot2(motorPIDSlot2Configs);
         }
     }
 
     /**
      * Sets motor velocity using RPS
-     * 
+     *
      * @param desiredRPM
      * @param slot
      */
@@ -221,11 +203,10 @@ public class TalonFXControl {
 
     /**
      * Sets motor position using rotations
-     * 
+     *
      * @param rotations
      * @param slot
      */
-
     public void setPositionControl(double rotations, int slot) {
         motor.setControl(positionRequest.withSlot(slot).withPosition(rotations));
     }
@@ -258,15 +239,18 @@ public class TalonFXControl {
      * stator windings
      */
     public void statorCurrentLimit(double currentLimit) {
-        motorConfig.CurrentLimits.withStatorCurrentLimit(currentLimit).withStatorCurrentLimitEnable(true);
+        motorConfig
+                .CurrentLimits
+                .withStatorCurrentLimit(currentLimit)
+                .withStatorCurrentLimitEnable(true);
         motor.getConfigurator().apply(motorConfig);
     }
 
-    public void motorLogging(String logPath){
-        Logger.recordOutput(logPath + motorName + "/" +  "RPM", getVelocity());
-        Logger.recordOutput(logPath +  motorName + "/" +  "Rotations", getPosition());
-        Logger.recordOutput(logPath +  motorName + "/" +  "Ticks", getTicks());
-        Logger.recordOutput(logPath +  motorName + "/" +  "Voltage", getVoltage());
-        Logger.recordOutput(logPath +  motorName + "/" +  "Current", getCurrent());
+    public void motorLogging(String logPath) {
+        Logger.recordOutput(logPath + motorName + "/" + "RPM", getVelocity());
+        Logger.recordOutput(logPath + motorName + "/" + "Rotations", getPosition());
+        Logger.recordOutput(logPath + motorName + "/" + "Ticks", getTicks());
+        Logger.recordOutput(logPath + motorName + "/" + "Voltage", getVoltage());
+        Logger.recordOutput(logPath + motorName + "/" + "Current", getCurrent());
     }
 }
