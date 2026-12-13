@@ -17,13 +17,13 @@ import frc.robot.Constants.CONTROLLERS;
 import frc.robot.Constants.VISION;
 import frc.robot.commands.Intake.SqueezeShootCommand;
 import frc.robot.commands.autonomous.AutoManager;
+import frc.robot.subsystems.IntakeState.Extension;
+import frc.robot.subsystems.IntakeState.Extension.ExtensionState;
+import frc.robot.subsystems.IntakeState.Rollers;
+import frc.robot.subsystems.IntakeState.Rollers.RollerState;
 import frc.robot.subsystems.LEDs;
 import frc.robot.subsystems.OdometryUpdates;
 import frc.robot.subsystems.Scoring;
-import frc.robot.subsystems.IntakeState.Rollers;
-import frc.robot.subsystems.IntakeState.Extension;
-import frc.robot.subsystems.IntakeState.Extension.ExtensionState;
-import frc.robot.subsystems.IntakeState.Rollers.RollerState;
 import frc.robot.subsystems.swerve.CommandSwerveDrivetrain;
 import frc.robot.subsystems.swerve.Swerve;
 import frc.robot.subsystems.swerve.TunerConstants;
@@ -62,6 +62,7 @@ public class RobotContainer {
   private final Trigger INTAKE_EXTEND = driverController.leftBumper();
   private final Trigger SHOOT = driverController.rightTrigger();
   private final Trigger HEADING_LOCK = driverController.rightBumper();
+  private final Trigger FACE_FIELD_POINT = driverController.start();
   private final Trigger INTAKE_REVERSE = driverController.b();
 
   // private final Trigger RESET_EXTEND = driverController.b();
@@ -124,15 +125,17 @@ public class RobotContainer {
 
     ROBOT_RELATIVE.onTrue(Commands.runOnce(() -> swerve.setRobotRelative(true)).ignoringDisable(true))
         .onFalse(Commands.runOnce(() -> swerve.setRobotRelative(false)).ignoringDisable(true));
-    HEADING_LOCK.whileTrue(
-      swerve.run(() -> {
-        ChassisVelocities speeds = swerve.processJoystickInputs(
-            -driverController.getLeftX(),
-            -driverController.getLeftY(),
-            0.0);
+    HEADING_LOCK.whileTrue(swerve.run(() -> {
+      ChassisVelocities speeds = swerve.processJoystickInputs(-driverController.getLeftX(),
+          -driverController.getLeftY(), 0.0);
+      swerve.driveAtHeading(speeds);
+    }));
 
-        swerve.driveAtHeading(speeds);
-      }));
+    FACE_FIELD_POINT.whileTrue(swerve.run(() -> {
+      ChassisVelocities speeds = swerve.processJoystickInputs(-driverController.getLeftX(),
+          -driverController.getLeftY(), 0.0);
+      swerve.driveFacingFieldPoint(speeds);
+    }));
 
     INTAKE_RUN.onTrue(rollers.setWantedStateCommand(RollerState.FORWARD))
         .onFalse(rollers.setWantedStateCommand(RollerState.STOP));
