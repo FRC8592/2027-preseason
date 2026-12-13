@@ -30,6 +30,8 @@ import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.WaitCommand;
 import frc.robot.Constants.LEDS;
 import frc.robot.Constants.SHARED;
+import frc.robot.subsystems.IntakeState.Extension.ExtensionState;
+import frc.robot.subsystems.IntakeState.Rollers.RollerState;
 import frc.robot.subsystems.vision.Vision;
 import frc.utils.stormconfig.TunableBackend;
 
@@ -260,8 +262,8 @@ public class Robot extends LoggedRobot {
     // Stop any mechanisms that remain running after autonomous or last teleop session
     m_robotContainer.scoring.disableTrackingCommand();
     m_robotContainer.scoring.indexer.stopCommand();
-    m_robotContainer.scoring.intake.stopRoller();
-    m_robotContainer.scoring.intake.stopExtender();
+    m_robotContainer.extension.setWantedStateCommand(ExtensionState.STOP);
+    m_robotContainer.rollers.setWantedStateCommand(RollerState.STOP);
 
     boolean cancelledAuto = false;
 
