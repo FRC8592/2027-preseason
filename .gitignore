@@ -188,3 +188,8 @@ compile_commands.json
 
 # Metadata build constants
 src/main/java/frc/robot/BuildConstants.java
+
+# Generated from src/main/deploy/*.conf by the generateCode task (2026-Rebuilt #265)
+src/main/java/frc/robot/Constants.java
+# Upstream's root .gitignore ignores *.properties; kept for parity so the config files stay checked in
+!src/main/deploy/*.conf

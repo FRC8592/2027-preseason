@@ -4,6 +4,7 @@ import org.littletonrobotics.junction.Logger;
 import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
+import frc.robot.Constants;
 import frc.robot.Constants.INDEXER;
 import frc.robot.helpers.SparkFlexControl;
 
@@ -39,8 +40,8 @@ public class Indexer extends SubsystemBase{
 
     @Override
     public void periodic(){
-        spinMotor.motorLogging(INDEXER.LOG_PATH);
-        Logger.recordOutput(INDEXER.LOG_PATH + "indexerRunning", indexerRunning);
+        spinMotor.motorLogging(Constants.INDEXER.LOG_PATH);
+        Logger.recordOutput(Constants.INDEXER.LOG_PATH + "indexerRunning", indexerRunning);
 
     }
 

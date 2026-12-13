@@ -6,6 +6,7 @@ import com.ctre.phoenix6.signals.MotorAlignmentValue;
 
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
+import frc.robot.Constants;
 import frc.robot.Constants.INTAKE;
 import frc.robot.helpers.SparkFlexControl;
 import frc.robot.helpers.TalonFXControl;
@@ -182,9 +183,9 @@ public class Intake extends SubsystemBase {
      */
     @Override
     public void periodic() {
-        Logger.recordOutput(INTAKE.LOG_PATH + "Retraction Position", retractionPosition);
-        extendMotor.motorLogging(INTAKE.LOG_PATH);
-        rollerRightMotor.motorLogging(INTAKE.LOG_PATH);
-        rollerLeftMotor.motorLogging(INTAKE.LOG_PATH);
+        Logger.recordOutput(Constants.INTAKE.LOG_PATH + "Retraction Position", retractionPosition);
+        extendMotor.motorLogging(Constants.INTAKE.LOG_PATH);
+        rollerRightMotor.motorLogging(Constants.INTAKE.LOG_PATH);
+        rollerLeftMotor.motorLogging(Constants.INTAKE.LOG_PATH);
     }
 }
