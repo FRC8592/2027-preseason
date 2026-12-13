@@ -14,11 +14,13 @@ import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
 
+import org.wpilib.net.WebServer;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchType;
 import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.system.Filesystem;
 import org.wpilib.system.Timer;
 import org.wpilib.hardware.power.PowerDistribution.ModuleType;
 import org.wpilib.smartdashboard.Field2d;
@@ -28,7 +30,10 @@ import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.WaitCommand;
 import frc.robot.Constants.LEDS;
 import frc.robot.Constants.SHARED;
+import frc.robot.subsystems.IntakeState.Extension.ExtensionState;
+import frc.robot.subsystems.IntakeState.Rollers.RollerState;
 import frc.robot.subsystems.vision.Vision;
+import frc.utils.stormconfig.TunableBackend;
 
 /**
  * The methods in this class are called automatically corresponding to each mode, as described in
@@ -92,6 +97,11 @@ public class Robot extends LoggedRobot {
     LoggedPowerDistribution.getInstance(1, ModuleType.kRev);
     Logger.start();
 
+    // Serves the deploy directory on port 5800, so Elastic's "Download from Robot" can fetch elastic-layout.json
+    if (Constants.Toggles.useWebServer) {
+      WebServer.start(5800, Filesystem.getDeployDirectory().getPath());
+    }
+
     // Put the field onto the SmarthDashboard for use in simulation (may not be necessary)
     SmartDashboard.putData("Field", FIELD);
     SmartDashboard.putNumber("Wait Command Auto", 0);
@@ -124,8 +134,8 @@ public class Robot extends LoggedRobot {
     // block in order for anything in the Command-based framework to work.
     // m_timeAndJoystickReplay.update();
 
-
     CommandScheduler.getInstance().run();
+    TunableBackend.update(); // dashboard changes to Constants tunables, then their onTune callbacks
 
   }
 
@@ -166,12 +176,12 @@ public class Robot extends LoggedRobot {
     int leftVisionCounter = leftvision.getTargets().size();
     int VisionCounter = backvisionCounter + rightVisionCounter + leftVisionCounter;
 
-    Logger.recordOutput(LEDS.LOG_PATH + "periodicCounter", periodicCounter);
+    Logger.recordOutput(Constants.LEDS.LOG_PATH + "periodicCounter", periodicCounter);
 
     // LED control
 
     // double average = tagCounter/10;
-    // Logger.recordOutput(LEDS.LOG_PATH + "Average", average);
+    // Logger.recordOutput(Constants.LEDS.LOG_PATH + "Average", average);
     // m_robotContainer.leds.setHasTags((int)Math.round(average));
     if (VisionCounter > 1) {
       tagCounter = 2;
@@ -188,7 +198,7 @@ public class Robot extends LoggedRobot {
     }
     periodicCounter++;
 
-    Logger.recordOutput(LEDS.LOG_PATH + "tag counter", tagCounter);
+    Logger.recordOutput(Constants.LEDS.LOG_PATH + "tag counter", tagCounter);
 
     // set the number of tags being seen by the cameras on the LEDs subsystem, and
     // update the LEDs to reflect that information.
@@ -251,8 +261,8 @@ public class Robot extends LoggedRobot {
     // Stop any mechanisms that remain running after autonomous or last teleop session
     m_robotContainer.scoring.disableTrackingCommand();
     m_robotContainer.scoring.indexer.stopCommand();
-    m_robotContainer.scoring.intake.stopRoller();
-    m_robotContainer.scoring.intake.stopExtender();
+    m_robotContainer.extension.setWantedStateCommand(ExtensionState.STOP);
+    m_robotContainer.rollers.setWantedStateCommand(RollerState.STOP);
 
     boolean cancelledAuto = false;
 

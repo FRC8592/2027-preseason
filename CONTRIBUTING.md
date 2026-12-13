@@ -73,7 +73,7 @@ touched (`CustomLogs/<SUBSYSTEM>/...`) rather than trusting that it "looked fine
 
 ### The build is red right now — that is expected
 
-`./gradlew build` currently fails with 248 compile errors, and CI fails too. **This is not your
+`./gradlew build` currently fails with 245 compile errors, and CI fails too. **This is not your
 fault and not a regression.** The 2027-alpha vendordeps for Phoenix 6, REVLib, PathPlannerLib,
 AdvantageKit and PhotonLib do not exist yet; see the migration notes in [`README.md`](README.md) for
 the full story. Nothing else is wrong with the build — the CI workflow itself is fine.

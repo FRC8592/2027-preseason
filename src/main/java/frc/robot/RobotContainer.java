@@ -4,22 +4,23 @@
 
 package frc.robot;
 
-import java.util.Set;
-
-import com.pathplanner.lib.auto.NamedCommands;
-import com.pathplanner.lib.events.EventTrigger;
+// import java.security.cert.Extension;
 
 import org.wpilib.math.kinematics.ChassisVelocities;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.Command.InterruptionBehavior;
-import org.wpilib.command2.CommandScheduler;
 import org.wpilib.command2.Commands;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.button.CommandXboxController;
 import org.wpilib.command2.button.Trigger;
 import frc.robot.Constants.CONTROLLERS;
 import frc.robot.Constants.VISION;
+import frc.robot.commands.Intake.SqueezeShootCommand;
 import frc.robot.commands.autonomous.AutoManager;
+import frc.robot.subsystems.IntakeState.Extension;
+import frc.robot.subsystems.IntakeState.Extension.ExtensionState;
+import frc.robot.subsystems.IntakeState.Rollers;
+import frc.robot.subsystems.IntakeState.Rollers.RollerState;
 import frc.robot.subsystems.LEDs;
 import frc.robot.subsystems.OdometryUpdates;
 import frc.robot.subsystems.Scoring;
@@ -47,6 +48,10 @@ public class RobotContainer {
   public final LEDs leds;
 
 
+  public final Extension extension;
+  public final Rollers rollers;
+
+
   // Driver Controls
   private final Trigger RESET_HEADING = driverController.back();
   private final Trigger ROBOT_RELATIVE = driverController.y();
@@ -56,14 +61,14 @@ public class RobotContainer {
   private final Trigger INTAKE_RUN = driverController.leftTrigger();
   private final Trigger INTAKE_EXTEND = driverController.leftBumper();
   private final Trigger SHOOT = driverController.rightTrigger();
-private final Trigger HEADING_LOCK = driverController.rightBumper();
+  private final Trigger HEADING_LOCK = driverController.rightBumper();
+  private final Trigger FACE_FIELD_POINT = driverController.start();
   private final Trigger INTAKE_REVERSE = driverController.b();
 
   // private final Trigger RESET_EXTEND = driverController.b();
-  private final Trigger LOCK_WHEELS = driverController.x();
+  // private final Trigger LOCK_WHEELS = driverController.x();
+  private final Trigger SQUEEZE_SHOOT = driverController.x();
   // private final Trigger SHOOT_SQUEEZE = driverController.a();
-
-
 
 
   // Operator Controls
@@ -87,59 +92,19 @@ private final Trigger HEADING_LOCK = driverController.rightBumper();
     leds = new LEDs();
     swerve = new Swerve(drivetrain);
     scoring = new Scoring(swerve, leds);
-    visionBack = new Vision(VISION.CAMERA_NAME_BACK, VISION.CAMERA_OFFSETS_BACK);
-    visionRight = new Vision(VISION.CAMERA_NAME_RIGHT, VISION.CAMERA_OFFSETS_RIGHT);
-    visionLeft = new Vision(VISION.CAMERA_NAME_LEFT, VISION.CAMERA_OFFSETS_LEFT);
+    visionBack = new Vision(VISION.CAMERA_NAME_BACK, Constants.VISION.CAMERA_OFFSETS_BACK);
+    visionRight = new Vision(VISION.CAMERA_NAME_RIGHT, Constants.VISION.CAMERA_OFFSETS_RIGHT);
+    visionLeft = new Vision(VISION.CAMERA_NAME_LEFT, Constants.VISION.CAMERA_OFFSETS_LEFT);
 
     odometryUpdatesBack = new OdometryUpdates(visionBack, swerve);
     odometryUpdatesLeft = new OdometryUpdates(visionLeft, swerve);
     odometryUpdatesRight = new OdometryUpdates(visionRight, swerve);
 
-    // Main shoot comannds, sets speed to 1
-    NamedCommands.registerCommand("Shoot", scoring.indexer.runIndexerCommand());
+    extension = new Extension();
+    rollers = new Rollers();
 
-    //Unused shoot command, will be utilized in shoot on the move hopefully
-    NamedCommands.registerCommand("Shoot3sec", scoring.indexer.runIndexerCommand().withTimeout(3).andThen(scoring.indexer.stopCommand()));
-
-    //Kills all shooter related commands
-    NamedCommands.registerCommand("StopShoot", scoring.indexer.stopCommand());
-
-    //Toggle hub tracking, needed to start the shooter
-    NamedCommands.registerCommand("ToggleHubTracking",scoring.toggleTrackingCommand());
-
-    //Working squeeze shoot command, utilized in both left and right double swipe
-    NamedCommands.registerCommand("SqueezeShoot", Commands.defer(() -> {
-      Command squeezeRoutine = Commands.sequence(
-          scoring.intake.retractWithRollersCommand(),
-          Commands.waitSeconds(1.5),
-          scoring.intake.stopRollerCommand(),
-          scoring.intake.stopExtendCommand());
-      return Commands.sequence(
-          scoring.indexer.runIndexerCommand(),
-          Commands.runOnce(() -> CommandScheduler.getInstance().schedule(squeezeRoutine)));
-    }, Set.of()));
-
-    // Path event markers in our .path files are point markers (no end position),
-    // so use onTrue to avoid repeated scheduling/interruption side effects.
-
-    //Run intake in pathplanner event marker
-    new EventTrigger("RunIntake").onTrue(scoring.intake.runIntakeRollersCommand());
-
-        //Depploy intake in pathplanner event marker
-    new EventTrigger("DeployIntake").onTrue(scoring.intake.extendIntakeCommand().withTimeout(0.05));
-
-            //Stop intake in pathplanner event marker
-    new EventTrigger("StopIntake")
-        .onTrue(scoring.intake.stopRollerCommand().andThen(scoring.intake.stopExtendCommand()));
-  
-   //Unused shoot event marker, can be used for testing or in case of a last minute change to the path
-    new EventTrigger("ShootEVENT").onTrue(scoring.indexer.runIndexerCommand());
-
-    // Configure the trigger bindings
     configureBindings();
     configureDefaults();
-   // AutoCommands.registerAll(scoring);
-    // Get autonomous ready
     
     AutoManager.prepare(scoring);
   }
@@ -160,29 +125,30 @@ private final Trigger HEADING_LOCK = driverController.rightBumper();
 
     ROBOT_RELATIVE.onTrue(Commands.runOnce(() -> swerve.setRobotRelative(true)).ignoringDisable(true))
         .onFalse(Commands.runOnce(() -> swerve.setRobotRelative(false)).ignoringDisable(true));
-HEADING_LOCK.whileTrue(
-    swerve.run(() -> {
-      ChassisVelocities speeds = swerve.processJoystickInputs(
-          -driverController.getLeftX(),
-          -driverController.getLeftY(),
-          0.0);
-
+    HEADING_LOCK.whileTrue(swerve.run(() -> {
+      ChassisVelocities speeds = swerve.processJoystickInputs(-driverController.getLeftX(),
+          -driverController.getLeftY(), 0.0);
       swerve.driveAtHeading(speeds);
     }));
 
-    INTAKE_RUN.onTrue(scoring.intake.runIntakeRollersCommand())
-        .onFalse(scoring.intake.stopRollerCommand());
-    INTAKE_REVERSE.onTrue(scoring.intake.runReversedIntakeRollersCommand())
-        .onFalse(scoring.intake.stopRollerCommand());
+    FACE_FIELD_POINT.whileTrue(swerve.run(() -> {
+      ChassisVelocities speeds = swerve.processJoystickInputs(-driverController.getLeftX(),
+          -driverController.getLeftY(), 0.0);
+      swerve.driveFacingFieldPoint(speeds);
+    }));
 
-    INTAKE_EXTEND.onTrue(scoring.intake.extendIntakeCommand())
-        .onFalse(scoring.intake.stopExtendCommand());
-    INTAKE_RETRACT.onTrue(scoring.intake.retractIntakeCommand())
-        .onFalse(scoring.intake.stopExtendCommand());
+    INTAKE_RUN.onTrue(rollers.setWantedStateCommand(RollerState.FORWARD))
+        .onFalse(rollers.setWantedStateCommand(RollerState.STOP));
+    INTAKE_REVERSE.onTrue(rollers.setWantedStateCommand(RollerState.REVERSE))
+        .onFalse(rollers.setWantedStateCommand(RollerState.STOP));
 
-    LOCK_WHEELS.onTrue(swerve.run(() -> swerve.brake())).onFalse(swerve.runOnce(() -> swerve.getCurrentCommand().cancel()));
+    INTAKE_EXTEND.onTrue(extension.setWantedStateCommand(ExtensionState.OUT))
+        .onFalse(extension.setWantedStateCommand(ExtensionState.STOP));
+    INTAKE_RETRACT.onTrue(extension.setWantedStateCommand(ExtensionState.IN))
+        .onFalse(extension.setWantedStateCommand(ExtensionState.STOP));
 
-    // ENABLE_TRACKING start turret tracking and shooter wheels. It operates as a toggle.
+    // LOCK_WHEELS.onTrue(swerve.run(() -> swerve.brake())).onFalse(swerve.runOnce(() -> swerve.getCurrentCommand().cancel()));
+
     ENABLE_TRACKING.onTrue(scoring.toggleTrackingCommand());
 
     SHOOT.onTrue(scoring.indexer.runIndexerCommand()).onFalse(scoring.indexer.stopCommand());
@@ -191,6 +157,7 @@ HEADING_LOCK.whileTrue(
     // RESET_TURRET.onTrue(scoring.turret.resetPosCommand());
 
     MANUAL_OVERRIDE.onTrue(scoring.overrideTrackingCommand());
+    SQUEEZE_SHOOT.whileTrue(new SqueezeShootCommand(extension, rollers));
 
 
     INCREASE_RPM.onTrue(scoring.increaseRPMCommand());
@@ -209,6 +176,9 @@ HEADING_LOCK.whileTrue(
       swerve.drive(swerve.processJoystickInputs(-driverController.getLeftX(),
           -driverController.getLeftY(), -driverController.getRightX()));
     }).withInterruptBehavior(InterruptionBehavior.kCancelSelf));
+
+    extension.setWantedStateCommand(ExtensionState.STOP);
+    rollers.setWantedStateCommand(RollerState.STOP);
   }
 
   /**

@@ -10,7 +10,7 @@ shooter, indexer, intake, and three-camera AprilTag vision — ported onto WPILi
 software team can learn the new toolchain before the 2027 season starts. It was extracted from the
 `robot-production/` subproject of [FRC8592/2026-Rebuilt](https://github.com/FRC8592/2026-Rebuilt),
 which is still the active competition repo — this port tracks it and is resynced periodically. It
-currently corresponds to 2026-Rebuilt `main` at `2347d46` (2026-11-22).
+currently corresponds to 2026-Rebuilt `main` at `e7fb2b7` (2026-12-12).
 
 Two things make this unlike most FRC repos, and both are worth knowing before you read any code:
 the deploy target is **SystemCore** rather than a roboRIO, and WPILib 2027 renamed nearly every
@@ -51,8 +51,9 @@ subjects, what the PR template asks for, and what a reviewer checks.
 
 ```bash
 ./gradlew build                        # compile + test (this is what CI runs)
-./gradlew test                         # JUnit 5 (no src/test exists yet)
+./gradlew test                         # JUnit 5 (blocked until the build compiles)
 ./gradlew test --tests '*ClassName*'   # one test class
+./gradlew generateCode                 # regenerate Constants.java from the .conf files
 ./gradlew deploy                       # deploy to SystemCore for team 8592
 ./gradlew simulateJava                 # simulation with GUI + driver station
 ./gradlew vendordep --url=<json url>   # install a vendor library
@@ -87,14 +88,15 @@ configures the AdvantageKit data receivers and drives a fair amount of logic fro
 `disabledPeriodic` (vision updates, LED tag count, alliance, shooter PID tuning from
 SmartDashboard, match countdown timers). `RobotContainer` owns all construction and bindings.
 
-- [`frc.robot`](src/main/java/frc/robot) — `Main`, `Robot`, `RobotContainer`, `Constants`.
+- [`frc.robot`](src/main/java/frc/robot) — `Main`, `Robot`, `RobotContainer`, `CodeConstants` (and the generated `Constants`).
 - [`frc.robot.subsystems`](src/main/java/frc/robot/subsystems) — `Scoring` is a **composite
-  subsystem**: it constructs and publicly exposes `turret`, `shooter`, `indexer`, `intake` and
+  subsystem**: it constructs and publicly exposes `turret`, `shooter`, `indexer` and
   `leds`, and its `periodic()` is the shooting brain — it picks a target by alliance and field
   region, solves the shoot-on-the-move flywheel RPM and field-relative turret angle, and selects a
   shooter PID slot by distance band. Operator trim offsets live in the leaves — `Shooter` owns the
   RPM offset, `Turret` owns the angle offset — and `Scoring` only delegates. The leaf mechanisms are
-  `Shooter`, `Turret`, `Indexer`, `Intake` and `LEDs`; `OdometryUpdates` filters vision poses into
+  `Shooter`, `Turret`, `Indexer` and `LEDs`. The intake is two state-machine subsystems owned by
+  `RobotContainer`, `IntakeState/Extension` and `IntakeState/Rollers`; `OdometryUpdates` filters vision poses into
   odometry. When you add mechanism behavior, decide deliberately whether it belongs in the leaf
   subsystem or in `Scoring`'s coordination.
 - [`frc.robot.subsystems.swerve`](src/main/java/frc/robot/subsystems/swerve) — two layers.
@@ -138,7 +140,8 @@ Two Xbox controllers: driver on port 0, operator on port 1. Bindings are declare
 | `Y` (hold) | Robot-relative drive |
 | `A` | Snail mode (slow) |
 | `D-pad ↑` | Less-slow mode |
-| `X` | Lock wheels in an X to resist being pushed |
+| `X` (hold) | Squeeze-shoot: cycle the intake in and out while the rollers run |
+| `Start` (hold) | Face the field aim point while translating |
 | `RB` (hold) | Heading lock — translate while holding heading |
 | `LT` | Run intake rollers |
 | `B` | Reverse intake rollers |
@@ -158,9 +161,12 @@ Two Xbox controllers: driver on port 0, operator on port 1. Bindings are declare
 
 ## Conventions
 
-- **[`Constants.java`](src/main/java/frc/robot/Constants.java) is the single source** of CAN IDs,
-  current limits, PID and feedforward gains, field geometry, camera transforms and LED colors,
-  organized as nested `static final` classes named for each subsystem.
+- **Configuration lives in [`src/main/deploy/*.conf`](src/main/deploy)**: CAN IDs, current limits,
+  PID and feedforward gains, field geometry, camera transforms and LED colors. `config.conf` holds the
+  defaults and `prismarine.conf` the robot's values. Gradle generates `frc.robot.Constants` from them on
+  every build (`./gradlew generateCode`). That file is gitignored, so edit the `.conf` files, never
+  `Constants.java`. Derived values go in `CodeConstants`. See the
+  [StormConfig README](src/main/java/frc/utils/stormconfig/README.md).
 - **Log paths are constants.** Every subsystem defines
   `LOG_PATH = SHARED.LOG_FOLDER + "/<NAME>/"` and logs via
   `Logger.recordOutput(X.LOG_PATH + "key", value)`. Reuse that pattern instead of ad-hoc string
@@ -171,7 +177,7 @@ Two Xbox controllers: driver on port 0, operator on port 1. Bindings are declare
 - **New controls are named `Trigger` fields**, not inline `controller.x()` calls at the binding
   site.
 - **Some values are live-tunable.** Several gains and timings are published to SmartDashboard and
-  read back every loop, so changing a default in `Constants.java` is not always enough to change
+  read back every loop, so changing a default in a `.conf` file is not always enough to change
   what the robot actually does.
 
 ### Git

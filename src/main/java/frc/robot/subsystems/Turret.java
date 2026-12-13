@@ -5,12 +5,15 @@ import org.wpilib.hardware.rotation.DutyCycleEncoder;
 import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
+import frc.robot.CodeConstants;
+import frc.robot.Constants;
 import frc.robot.Constants.*;
 import org.littletonrobotics.junction.Logger;
 import com.ctre.phoenix6.signals.InvertedValue;
 import java.lang.Math;
 import static org.wpilib.units.Units.*;
 import frc.robot.helpers.TalonFXControl;
+import frc.utils.stormconfig.PidGains;
 
 public class Turret extends SubsystemBase {
     private TalonFXControl turretMotor;
@@ -23,26 +26,22 @@ public class Turret extends SubsystemBase {
     private double turretAngleOffset = 0;
 
     public Turret() {
-        E1 = new DutyCycleEncoder(0, 360, TURRET.E1_OFFSET.in(Degrees));
-        E2 = new DutyCycleEncoder(1, 360, TURRET.E2_OFFSET.in(Degrees));
+        E1 = new DutyCycleEncoder(0, 360, Constants.TURRET.E1_OFFSET.in(Degrees));
+        E2 = new DutyCycleEncoder(1, 360, Constants.TURRET.E2_OFFSET.in(Degrees));
 
         turretMotor = new TalonFXControl(TURRET.TURRET_MOTOR_CAN_ID, false, "turretMotor");
         turretMotor.createSlot0();
 
         turretMotor.overrideBrakeDurNeutral(true);
         turretMotor.inverted(InvertedValue.Clockwise_Positive);
-        turretMotor.statorCurrentLimit(TURRET.CURRENT_LIMIT);
+        turretMotor.statorCurrentLimit(Constants.TURRET.CURRENT_LIMIT.in(Amps));
 
-        turretMotor.setForwardSoftLimit(TURRET.FORWARD_LIMIT * TURRET.DEGREES_TO_MOTOR_ROTATIONS);
-        turretMotor.setReverseSoftLimit(TURRET.REVERSE_LIMIT * TURRET.DEGREES_TO_MOTOR_ROTATIONS);
+        turretMotor.setForwardSoftLimit(TURRET.FORWARD_LIMIT * CodeConstants.TURRET.DEGREES_TO_MOTOR_ROTATIONS);
+        turretMotor.setReverseSoftLimit(TURRET.REVERSE_LIMIT * CodeConstants.TURRET.DEGREES_TO_MOTOR_ROTATIONS);
 
-        turretMotor.setPID(TURRET.TURRET_P.in(Volts), TURRET.TURRET_I.in(Volts), TURRET.TURRET_D.in(Volts),
-                TURRET.TURRET_S.in(Volts), TURRET.TURRET_V.in(Volts), TURRET.TURRET_A.in(Volts), 0);
-        turretMotor.applyConfig();
-
-        SmartDashboard.putNumber("tP", TURRET.TURRET_P.in(Volts));
-        SmartDashboard.putNumber("tI", TURRET.TURRET_I.in(Volts));
-        SmartDashboard.putNumber("tD", TURRET.TURRET_D.in(Volts));
+        configurePid();
+        // The gains are tunable (Tunables/TURRET/GAINS, sent with its Apply button); the motor keeps its own copy
+        TURRET.onTune(this::configurePid);
 
         SmartDashboard.putNumber("Turret Voltage", 0);
         SmartDashboard.putNumber("turretAngleOffset", turretAngleOffset);
@@ -52,6 +51,12 @@ public class Turret extends SubsystemBase {
         this.resetPos();
     }
 
+    private void configurePid() {
+        PidGains gains = TURRET.GAINS();
+        turretMotor.setPID(gains.kP(), gains.kI(), gains.kD(), gains.kS(), gains.kV(), gains.kA(), 0);
+        turretMotor.applyConfig();
+    }
+
     public void TurrettoAngle(Pose2d robotPosition, double angle) {
         double robotAngle = robotPosition.getRotation().getDegrees();
         double target = angle - robotAngle - TURRET.TURRET_ANGLE_OFFSET;
@@ -59,7 +64,7 @@ public class Turret extends SubsystemBase {
         if (Math.abs(target) > TURRET.MAX_ROTATION_LIMIT)
             target -= Math.signum(target) * 360;
         logAngle(target);
-        turretMotor.setPositionControl(target * TURRET.DEGREES_TO_MOTOR_ROTATIONS, 0);
+        turretMotor.setPositionControl(target * CodeConstants.TURRET.DEGREES_TO_MOTOR_ROTATIONS, 0);
     }
 
     public void basicTurretToPos(double angle) {
@@ -133,7 +138,7 @@ public class Turret extends SubsystemBase {
     }
 
     public double getAngle() {
-        return turretMotor.getPosition() / (TURRET.DEGREES_TO_MOTOR_ROTATIONS);
+        return turretMotor.getPosition() / (CodeConstants.TURRET.DEGREES_TO_MOTOR_ROTATIONS);
     }
 
     public double getTargetAngle() {
@@ -150,17 +155,17 @@ public class Turret extends SubsystemBase {
         Logger.recordOutput("E1", E1.get());
         Logger.recordOutput("E2", E2.get());
 
-        Logger.recordOutput(TURRET.LOG_PATH + "Motor Angle",
+        Logger.recordOutput(Constants.TURRET.LOG_PATH + "Motor Angle",
                 turretMotor.getPosition()
-                        * (1 / TURRET.DEGREES_TO_MOTOR_ROTATIONS));
-        Logger.recordOutput(TURRET.LOG_PATH + "Motor Rotations",
+                        * (1 / CodeConstants.TURRET.DEGREES_TO_MOTOR_ROTATIONS));
+        Logger.recordOutput(Constants.TURRET.LOG_PATH + "Motor Rotations",
                 turretMotor.getPosition()); // rotations per second
-        Logger.recordOutput(TURRET.LOG_PATH + "Motor Voltage",
+        Logger.recordOutput(Constants.TURRET.LOG_PATH + "Motor Voltage",
                 turretMotor.getVoltage());
 
-        Logger.recordOutput(TURRET.LOG_PATH + "Turret Target Angle", targetAngle);
+        Logger.recordOutput(Constants.TURRET.LOG_PATH + "Turret Target Angle", targetAngle);
 
-        turretMotor.motorLogging(TURRET.LOG_PATH);
+        turretMotor.motorLogging(Constants.TURRET.LOG_PATH);
 
     }
 }

@@ -19,18 +19,24 @@ import org.wpilib.math.geometry.Pose3d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation3d;
 import org.wpilib.math.kinematics.ChassisVelocities;
+import static org.wpilib.units.Units.RadiansPerSecond;
 import org.wpilib.driverstation.MatchState;
 import org.wpilib.driverstation.RobotState;
 import org.wpilib.driverstation.Alliance;
 import org.wpilib.driverstation.MatchType;
 import org.wpilib.driverstation.DriverStationErrors;
+import org.wpilib.driverstation.Alliance;
 import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
 import org.wpilib.command2.sysid.SysIdRoutine;
+import frc.robot.CodeConstants;
+import frc.robot.Constants;
+import frc.robot.Constants.FIELD;
 import frc.robot.Constants.SWERVE;
 import frc.robot.Robot;
 import frc.robot.helpers.SmoothingFilter;
+import frc.robot.helpers.Utils;
 
 public class Swerve extends SubsystemBase {
 
@@ -41,19 +47,20 @@ public class Swerve extends SubsystemBase {
     private boolean alignedHeading = false;
     private boolean isRobotRelative = false;
 
+
     private SmoothingFilter smoothingFilter;
 
     private CommandSwerveDrivetrain swerve;
     private final SwerveRequest.FieldCentric fieldCentric =
-            new SwerveRequest.FieldCentric().withDeadband(SWERVE.MAX_SPEED * 0.01)
-                    .withRotationalDeadband(SWERVE.MAX_ANGULAR_RATE * 0.01) // Add a 1%
+            new SwerveRequest.FieldCentric().withDeadband(CodeConstants.SWERVE.MAX_SPEED * 0.01)
+                    .withRotationalDeadband(Constants.SWERVE.MAX_ANGULAR_RATE.in(RadiansPerSecond) * 0.01) // Add a 1%
                                                                             // deadband
                     .withDriveRequestType(DriveRequestType.Velocity); // Use closed-loop control for
                                                                       // drive motors
 
     private final SwerveRequest.RobotCentric robotCentric =
-            new SwerveRequest.RobotCentric().withDeadband(SWERVE.MAX_SPEED * 0.01)
-                    .withRotationalDeadband(SWERVE.MAX_ANGULAR_RATE * 0.01)
+            new SwerveRequest.RobotCentric().withDeadband(CodeConstants.SWERVE.MAX_SPEED * 0.01)
+                    .withRotationalDeadband(Constants.SWERVE.MAX_ANGULAR_RATE.in(RadiansPerSecond) * 0.01)
                     .withDriveRequestType(DriveRequestType.Velocity);
 
     private SwerveRequest.SwerveDriveBrake X_Mode =
@@ -72,12 +79,15 @@ public class Swerve extends SubsystemBase {
                                                                                             // the
                                                                                             // robot
                                                                                             // to a
-                                                                                            // set
+        SmartDashboard.putNumber("DRIVE PERCENTAGE", 1.0);
+        SmartDashboard.putBoolean("CUT ENABLED", true);
                                                                                             // heading
         snapToController.enableContinuousInput(-Math.PI, Math.PI); // makes -pi and pi friendly
                                                                    // neighbors :)
         snapToController.setTolerance(Math.toRadians(2.0)); // prevent chatter and oscillation
-    SmartDashboard.putNumber("Heading Lock (deg)", 0.0);
+        SmartDashboard.putNumber("Heading Lock (deg)", 0.0);
+        SmartDashboard.putNumber("Face Field Point/X (m)",FIELD.BLUE_AIM_TARGET.getX());
+        SmartDashboard.putNumber("Face Field Point/Y (m)", FIELD.BLUE_AIM_TARGET.getY());
 
         
         swerve = drivetrain;
@@ -171,24 +181,24 @@ public class Swerve extends SubsystemBase {
     public void periodic() {
         SwerveDriveState state = swerve.getState();
 
-        Logger.recordOutput(SWERVE.LOG_PATH + "Current Pose", getCurrentOdometryPosition());
-        Logger.recordOutput(SWERVE.LOG_PATH + "Current 3D Pose", get3DCurrentOdometryPosition());
-        Logger.recordOutput(SWERVE.LOG_PATH + "ChassisVelocities", getRobotRelativeSpeeds());
-        Logger.recordOutput(SWERVE.LOG_PATH + "ModuleStates", state.ModuleStates);
-        Logger.recordOutput(SWERVE.LOG_PATH + "ModulePositions", state.ModulePositions);
-        Logger.recordOutput(SWERVE.LOG_PATH + "ModuleTargets", state.ModuleTargets);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "Current Pose", getCurrentOdometryPosition());
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "Current 3D Pose", get3DCurrentOdometryPosition());
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "ChassisVelocities", getRobotRelativeSpeeds());
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "ModuleStates", state.ModuleStates);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "ModulePositions", state.ModulePositions);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "ModuleTargets", state.ModuleTargets);
 
-        Logger.recordOutput(SWERVE.LOG_PATH + "WHITE/targetspeed, CAN 7", state.ModuleTargets[0].velocity);
-        Logger.recordOutput(SWERVE.LOG_PATH + "WHITE/realspeed, CAN 7", state.ModuleStates[0].velocity);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "WHITE/targetspeed, CAN 7", state.ModuleTargets[0].velocity);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "WHITE/realspeed, CAN 7", state.ModuleStates[0].velocity);
 
-        Logger.recordOutput(SWERVE.LOG_PATH + "ORANGE/targetsped, CAN 5", state.ModuleTargets[1].velocity);
-        Logger.recordOutput(SWERVE.LOG_PATH + "ORANGE/realspeed, CAN 5", state.ModuleStates[1].velocity);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "ORANGE/targetsped, CAN 5", state.ModuleTargets[1].velocity);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "ORANGE/realspeed, CAN 5", state.ModuleStates[1].velocity);
 
-        Logger.recordOutput(SWERVE.LOG_PATH + "TEAL/targetspeed, CAN 3", state.ModuleTargets[3].velocity);
-        Logger.recordOutput(SWERVE.LOG_PATH + "TEAL/realspeed, CAN 3", state.ModuleStates[3].velocity);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "TEAL/targetspeed, CAN 3", state.ModuleTargets[3].velocity);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "TEAL/realspeed, CAN 3", state.ModuleStates[3].velocity);
         
-        Logger.recordOutput(SWERVE.LOG_PATH + "BLACK/targetspeed, CAN 9", state.ModuleTargets[2].velocity);
-        Logger.recordOutput(SWERVE.LOG_PATH + "BLACK/realspeed, CAN 9", state.ModuleStates[2].velocity);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "BLACK/targetspeed, CAN 9", state.ModuleTargets[2].velocity);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "BLACK/realspeed, CAN 9", state.ModuleStates[2].velocity);
 
         // TODO: do we really need to run this?
         swerve.periodic();
@@ -205,7 +215,7 @@ public class Swerve extends SubsystemBase {
      * @param speeds robot-relative ChassisVelocities speed to run the drivetrain at
      */
     public void drive(ChassisVelocities speeds) {
-        Logger.recordOutput(SWERVE.LOG_PATH + "TargetSpeeds", speeds);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "TargetSpeeds", speeds);
 
         if (isRobotRelative) {
             double translationMultiplier = SWERVE.TRANSLATE_POWER_FAST;
@@ -263,36 +273,43 @@ public class Swerve extends SubsystemBase {
                 .withRotationalRate(speeds.omega));
     }
     
-public void driveAtHeading(ChassisVelocities speeds) {
-    double targetDegrees =
-            SmartDashboard.getNumber("Heading Lock (deg)", 0.0);
+    public void driveAtHeading(ChassisVelocities speeds) {
+        Rotation2d targetHeading = Rotation2d.fromDegrees(
+                SmartDashboard.getNumber("Heading Lock (deg)", 0.0));
+        driveAtHeading(speeds, targetHeading, "HeadingLock");
+    }
 
-    Rotation2d targetHeading =
-            Rotation2d.fromDegrees(targetDegrees);
+    public void driveFacingFieldPoint(ChassisVelocities speeds) {
+        Pose2d blueTarget = new Pose2d(
+                SmartDashboard.getNumber("Face Field Point/X (m)", FIELD.BLUE_AIM_TARGET.getX()),
+                SmartDashboard.getNumber("Face Field Point/Y (m)", FIELD.BLUE_AIM_TARGET.getY()),
+                Rotation2d.kZero);
+        boolean mirrorForRed = MatchState.getAlliance().orElse(Alliance.BLUE) == Alliance.RED;
+        Pose2d target = Utils.mirrorPose(blueTarget, mirrorForRed);
+        Rotation2d targetHeading = calculateHeadingToPoint(getCurrentOdometryPosition(), target);
 
-    double omega = snapToAngle(targetHeading);
+        driveAtHeading(speeds, targetHeading, "FieldPointAim");
+        Logger.recordOutput(SWERVE.LOG_PATH + "FieldPointAim/TargetPoint", target);
+    }
 
-    swerve.setControl(fieldCentric
-            .withVelocityX(speeds.vx)
-            .withVelocityY(speeds.vy)
-            .withRotationalRate(omega));
+    static Rotation2d calculateHeadingToPoint(Pose2d robotPose, Pose2d targetPose) {
+        double deltaX = targetPose.getX() - robotPose.getX();
+        double deltaY = targetPose.getY() - robotPose.getY();
+        return Rotation2d.fromRadians(Math.atan2(deltaY, deltaX));
+    }
 
-    double currentDegrees = getYaw().getDegrees();
-    double errorDegrees =
-            targetHeading.minus(getYaw()).getDegrees();
+    private void driveAtHeading(ChassisVelocities speeds, Rotation2d targetHeading, String logName) {
+        double omega = snapToAngle(targetHeading);
 
-    Logger.recordOutput(
-            SWERVE.LOG_PATH + "HeadingLock/TargetDegrees",
-            targetDegrees);
+        swerve.setControl(fieldCentric.withVelocityX(speeds.vx)
+                .withVelocityY(speeds.vy).withRotationalRate(omega));
 
-    Logger.recordOutput(
-            SWERVE.LOG_PATH + "HeadingLock/CurrentDegrees",
-            currentDegrees);
-
-    Logger.recordOutput(
-            SWERVE.LOG_PATH + "HeadingLock/ErrorDegrees",
-            errorDegrees);
-}
+        Logger.recordOutput(SWERVE.LOG_PATH + logName + "/TargetDegrees",
+                targetHeading.getDegrees());
+        Logger.recordOutput(SWERVE.LOG_PATH + logName + "/CurrentDegrees", getYaw().getDegrees());
+        Logger.recordOutput(SWERVE.LOG_PATH + logName + "/ErrorDegrees",
+                targetHeading.minus(getYaw()).getDegrees());
+    }
 
     /**
      * Define whatever direction the robot is facing as forward
@@ -355,7 +372,7 @@ public void driveAtHeading(ChassisVelocities speeds) {
     public void setKnownOdometryPose(Pose2d currentPose) {
         swerve.resetPose(currentPose);
 
-        Logger.recordOutput(SWERVE.LOG_PATH + "Console",
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "Console",
                 ("X: " + currentPose.getX() + "; Y: " + currentPose.getY() + "; Rotation: "
                         + currentPose.getRotation().getDegrees() + "°."));
     }
@@ -414,15 +431,30 @@ public void driveAtHeading(ChassisVelocities speeds) {
                 SWERVE.TRANSLATE_POWER_FAST * SWERVE.MAX_TRANSLATIONAL_VELOCITY_METERS_PER_SECOND;
         driveTranslateY *=
                 SWERVE.TRANSLATE_POWER_FAST * SWERVE.MAX_TRANSLATIONAL_VELOCITY_METERS_PER_SECOND;
-        driveRotate *= SWERVE.ROTATE_POWER_FAST * SWERVE.MAX_ROTATIONAL_VELOCITY_RADIANS_PER_SECOND;
+        driveRotate *= SWERVE.ROTATE_POWER_FAST * Constants.SWERVE.MAX_ROTATIONAL_VELOCITY.in(RadiansPerSecond);
 
-        Logger.recordOutput(SWERVE.LOG_PATH + "TranslateY", driveTranslateY);
-        Logger.recordOutput(SWERVE.LOG_PATH + "TranslateX", driveTranslateX);
-        Logger.recordOutput(SWERVE.LOG_PATH + "driveRotate", driveRotate);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "TranslateY", driveTranslateY);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "TranslateX", driveTranslateX);
+        Logger.recordOutput(Constants.SWERVE.LOG_PATH + "driveRotate", driveRotate);
 
         // returns a robot-relative ChassisVelocities object
         // ChassisVelocities constructor requires: (FORWARD, HORIZONTAL, ROTATION) ->
         // (translateY, translateX, rotate)
+        //double percent = 0.60;
+        //SmartDashboard.putNumber("DRIVE PERCENTAGE", percent);
+        double percent = 0.0;
+        if (SmartDashboard.getBoolean("CUT ENABLED", true)) {
+            percent = SmartDashboard.getNumber("DRIVE PERCENTAGE", percent);
+        }
+
+        else {
+            percent = 2.0;
+        }
+
+        if (Math.hypot(rawX, rawY) >= percent) {
+            driveTranslateX = 0.0;
+            driveTranslateY = 0.0;
+        }
         return smoothingFilter
                 .smooth(new ChassisVelocities(driveTranslateY, driveTranslateX, driveRotate));
     }

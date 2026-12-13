@@ -4,6 +4,7 @@ import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import org.wpilib.smartdashboard.SmartDashboard;
 import org.wpilib.command2.Command;
 import org.wpilib.command2.SubsystemBase;
+import frc.robot.Constants;
 import frc.robot.Constants.SCORING;
 import frc.robot.Constants.SHOOTER;
 import frc.robot.helpers.TalonFXControl;
@@ -57,7 +58,7 @@ public class Shooter extends SubsystemBase {
         rightMotor.applyConfig();
 
         //Set the Shooter Right Motor to follow the Left Shooter Motor in the inverse direction
-        rightMotor.setFollower(leftMotor, MotorAlignmentValue.Opposed);
+        rightMotor.setFollower(leftMotor, true);
 
         SmartDashboard.putNumber("sP", SHOOTER.SHOOTER_P);
         SmartDashboard.putNumber("sI", SHOOTER.SHOOTER_I);
@@ -187,18 +188,18 @@ public class Shooter extends SubsystemBase {
 
     @Override
     public void periodic() {
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Shooter Set Vel", targetShooterRPM);
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Shooter Left Real Vel RPM",
+        Logger.recordOutput(Constants.SHOOTER.LOG_PATH + "Shooter Set Vel", targetShooterRPM);
+        Logger.recordOutput(Constants.SHOOTER.LOG_PATH + "Shooter Left Real Vel RPM",
                 leftMotor.getVelocity() * 60d);
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Shooter Right Real Vel RPM",
+        Logger.recordOutput(Constants.SHOOTER.LOG_PATH + "Shooter Right Real Vel RPM",
                 rightMotor.getVelocity() * 60d);
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Left Flywheel Motor Current",
+        Logger.recordOutput(Constants.SHOOTER.LOG_PATH + "Left Flywheel Motor Current",
                 leftMotor.getCurrent());
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Right Flywheel Motor Current",
+        Logger.recordOutput(Constants.SHOOTER.LOG_PATH + "Right Flywheel Motor Current",
                 rightMotor.getCurrent());
-        Logger.recordOutput(SHOOTER.LOG_PATH + "Shooter Tolerance", isWithin());
-        leftMotor.motorLogging(SHOOTER.LOG_PATH);
-        rightMotor.motorLogging(SHOOTER.LOG_PATH);
+        Logger.recordOutput(Constants.SHOOTER.LOG_PATH + "Shooter Tolerance", isWithin());
+        leftMotor.motorLogging(Constants.SHOOTER.LOG_PATH);
+        rightMotor.motorLogging(Constants.SHOOTER.LOG_PATH);
     }
 
 }

@@ -40,7 +40,11 @@ RULES = HERE / "java_replacements.json"
 
 # Generated at build time upstream (gversion plugin) and gitignored there; it
 # only exists here because the importer copied an untracked leftover.
-IGNORE = {"src/main/java/frc/robot/BuildConstants.java"}
+# Constants.java has been generated from src/main/deploy/*.conf since upstream #265, gitignored the same way.
+IGNORE = {
+    "src/main/java/frc/robot/BuildConstants.java",
+    "src/main/java/frc/robot/Constants.java",
+}
 
 _rules = None
 

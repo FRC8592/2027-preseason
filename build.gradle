@@ -61,6 +61,7 @@ dependencies {
     annotationProcessor wpi.java.deps.wpilibAnnotations()
     implementation wpi.java.deps.wpilib()
     implementation wpi.java.vendor.java()
+    implementation 'com.typesafe:config:1.4.3'
 
     systemcoreDebug wpi.java.deps.wpilibJniDebug(wpi.platforms.systemcore)
     systemcoreDebug wpi.java.vendor.jniDebug(wpi.platforms.systemcore)
@@ -104,4 +105,55 @@ jar {
 // Configure string concat to always inline compile
 tasks.withType(JavaCompile) {
     options.compilerArgs.add '-XDstringConcat=inline'
+}
+
+// Code generation for the src/main/deploy/*.conf config files, ported from 2026-Rebuilt #265
+// (robot-production/build.gradle). Constants.java is generated from the .conf files and gitignored.
+// A different source set is required to decouple compilation of the generator from the rest of the code.
+// The generator needs to be compiled and run before the rest of the code is compiled (since generated code is
+// compiled with the rest of the robot)
+sourceSets {
+    generate {
+        java {
+            srcDir 'src/generate/java'
+        }
+    }
+    // The tests also compile the generator (against the robot's own stormconfig classes), so they can test it
+    test {
+        java {
+            srcDir 'src/generate/java'
+        }
+    }
+}
+
+task compileGeneratorCode(type: JavaCompile) {
+    // The generator shares the config type rules with the robot code, so both always agree
+    source = sourceSets.generate.java + fileTree('src/main/java').matching {
+        include 'frc/utils/stormconfig/ConfigTypes.java', 'frc/utils/stormconfig/ConfigSchema.java',
+                'frc/utils/stormconfig/ConfigProject.java', 'frc/utils/stormconfig/PidGains.java'
+    }
+    classpath = configurations.runtimeClasspath
+
+    destinationDirectory = layout.buildDirectory.dir("myGeneratorCode")
+}
+
+// Task to run the generator
+task generateCode(type: JavaExec) {
+    def configFileDir = 'src/main/deploy'
+    def outputFileName = 'src/main/java/frc/robot/Constants.java'
+
+    // Depending on the compiled generator's output also makes this task run after it, and rerun when it changes
+    classpath = files(compileGeneratorCode.destinationDirectory, configurations.runtimeClasspath)
+    mainClass = 'frc.utils.generator.ConfigGenerator'
+    args = [configFileDir, outputFileName]
+
+    // Dependency on the *.conf files we care about
+    inputs.files fileTree(dir: configFileDir, include: '**/*.conf')
+    // Has the output file been modified? Regenerate it!
+    outputs.file outputFileName
+}
+
+// build task depends on both compileJava and generateCode
+tasks.named('compileJava').configure {
+    dependsOn generateCode
 }
