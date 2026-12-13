@@ -134,7 +134,6 @@ public class Robot extends LoggedRobot {
     // block in order for anything in the Command-based framework to work.
     // m_timeAndJoystickReplay.update();
 
-
     CommandScheduler.getInstance().run();
     TunableBackend.update(); // dashboard changes to Constants tunables, then their onTune callbacks
 
